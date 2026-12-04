@@ -29,8 +29,13 @@
 .btn-ctrl{
   background:#183049;color:#c8f6ff;border:1px solid #294863;border-radius:6px;
   padding:clamp(4px,.4vw,8px) clamp(10px,.8vw,16px);font-size:clamp(11px,.7vw,13px);
-  cursor:pointer;transition:.15s;font-family:inherit
+  cursor:pointer;transition:.15s;font-family:inherit;
+  display:inline-flex;align-items:center;justify-content:center;gap:.35em
 }
+/* 开始/停止图标改用图形绘制：几何图形的盒子由 flex 居中，不受“▶/■”字形基线影响 */
+.btn-ctrl .ico{display:inline-block;flex:none;background:currentColor}
+.btn-ctrl .ico-play{width:.6em;height:.66em;clip-path:polygon(0 0,100% 50%,0 100%)}
+.btn-ctrl .ico-stop{width:.58em;height:.58em;border-radius:1px}
 .btn-ctrl:hover{background:#20415f;border-color:#3a6592}
 .btn-ctrl.primary{background:#0a5f7a;border-color:#0f7f9e}
 .btn-ctrl.primary:hover{background:#0d7896}

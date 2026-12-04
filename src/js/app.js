@@ -23,8 +23,8 @@ setInterval(updateClock, 1000);
 
 // ---------- 采集状态 ----------
 $('startBtn').onclick = () => {
-  if(state.isCollecting){ api.stopCollect(); $('startBtn').textContent='▶ 开始采集'; $('startBtn').classList.remove('running'); $('startBtn').classList.add('primary'); }
-  else{ api.startCollect(); $('startBtn').textContent='■ 停止采集'; $('startBtn').classList.add('running'); $('startBtn').classList.remove('primary'); }
+  if(state.isCollecting){ api.stopCollect(); $('startBtn').innerHTML='<span class="ico ico-play"></span>开始采集'; $('startBtn').classList.remove('running'); $('startBtn').classList.add('primary'); }
+  else{ api.startCollect(); $('startBtn').innerHTML='<span class="ico ico-stop"></span>停止采集'; $('startBtn').classList.add('running'); $('startBtn').classList.remove('primary'); }
 };
 $('floatBtn').onclick = () => api.toggleFloat();
 $('configBtn').onclick = () => openConfig();
@@ -117,7 +117,7 @@ api.onData(d => {
 
 api.onCollectState(s => {
   state.isCollecting = s.collecting;
-  $('startBtn').textContent = s.collecting ? '■ 停止采集' : '▶ 开始采集';
+  $('startBtn').innerHTML = s.collecting ? '<span class="ico ico-stop"></span>停止采集' : '<span class="ico ico-play"></span>开始采集';
   $('startBtn').classList.toggle('running', s.collecting);
   $('startBtn').classList.toggle('primary', !s.collecting);
 });
