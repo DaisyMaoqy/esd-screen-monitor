@@ -335,7 +335,10 @@ function flushBuffer(force) {
 
 function handleOffline(d) {
   const prev = devices.get(d.deviceId) || {};
-  devices.set(d.deviceId, Object.assign({}, prev, d, { online: false, grade: prev.grade || 0 }));
+  // 置离线时清掉实时值，避免大屏/详情继续显示最后一次成功的旧数据
+  devices.set(d.deviceId, Object.assign({}, prev, d, {
+    online: false, value: null, temperature: null, humidity: null, grade: prev.grade || 0
+  }));
   dirty = true;
 }
 

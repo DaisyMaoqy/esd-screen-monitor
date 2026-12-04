@@ -28,6 +28,9 @@ const REG_ALARM        = 1008;   // 报警状态 1个寄存器
 const READ_START_REG   = REG_TEMP_START;
 const READ_REG_COUNT   = 9;
 
+// 连续读取失败达到该次数后判定从站离线（恢复数据后自动回到在线）
+const OFFLINE_AFTER_FAILS = 3;
+
 // float32 大端大端解析（2个寄存器 = 4字节）
 function parseFloat32BE(buf, offset) {
   // buf 是寄存器值数组，[offset] 是高字，[offset+1] 是低字
@@ -46,9 +49,12 @@ class ModbusTcpLink extends EventEmitter {
     this.slaves = opts.slaves || [];
     this.interval = opts.interval || 1000;
     this.timeout = opts.timeout || 1500;
-    this.retries = opts.retries || 1;
+    // 重试次数：首次失败后额外重试的次数（0 = 不重试）
+    this.retries = Number.isFinite(opts.retries) ? Math.max(0, opts.retries) : 0;
     
     this.socket = null;
+    this.failCounts = new Map();   // deviceId -> 连续读取失败次数
+    this._allOffline = false;      // 链路断开时是否已广播过离线（避免重复）
     this.connected = false;
     this.pollIdx = 0;
     this.timer = null;
@@ -81,6 +87,21 @@ class ModbusTcpLink extends EventEmitter {
     if (this._statusCheckTimer) { clearInterval(this._statusCheckTimer); this._statusCheckTimer = null; }
     if (this.socket) { try { this.socket.destroy(); } catch (e) {} this.socket = null; }
     this.connected = false;
+    this.failCounts.clear();
+    this._allOffline = false;
+  }
+
+  // 链路断开/超时：把该链路所有从站置为离线（只广播一次）
+  _markAllOffline() {
+    if (this._allOffline) return;
+    this._allOffline = true;
+    for (const s of this.slaves) {
+      this.emit('offline', {
+        deviceId: s.deviceId, label: s.label || s.deviceId,
+        linkId: this.linkId, host: this.host, port: this.port, slave: s.slave,
+        ts: Date.now()
+      });
+    }
   }
   
   _connect() {
@@ -91,6 +112,7 @@ class ModbusTcpLink extends EventEmitter {
     
     this.socket.once('connect', () => {
       this.connected = true;
+      this._allOffline = false;
       console.log(`[Link ${this.linkId}] ✅ 已连接 ${this.host}:${this.port}`);
       this.emit('status', { linkId: this.linkId, connected: true, msg: '已连接' });
       this._scheduleNext();
@@ -100,11 +122,13 @@ class ModbusTcpLink extends EventEmitter {
     
     this.socket.on('timeout', () => {
       this.emit('notice', { linkId: this.linkId, level: 'warn', msg: '超时 (timeout)' });
+      this._markAllOffline();
       this._reconnect();
     });
     
     this.socket.on('error', (err) => {
       this.emit('error', { linkId: this.linkId, msg: err.message });
+      this._markAllOffline();
       this._reconnect();
     });
     
@@ -113,6 +137,7 @@ class ModbusTcpLink extends EventEmitter {
         this.connected = false;
         this.emit('status', { linkId: this.linkId, connected: false, msg: '连接断开' });
       }
+      this._markAllOffline();
       this._reconnect();
     });
   }
@@ -142,6 +167,7 @@ class ModbusTcpLink extends EventEmitter {
     
     this._readAllRegisters(slave).then(result => {
       this.totalSuccess++;
+      this.failCounts.set(slave.deviceId, 0);   // 成功即清零，离线后自动回在线
       this.emit('data', {
         deviceId: slave.deviceId,
         label: slave.label || slave.deviceId,
@@ -157,11 +183,21 @@ class ModbusTcpLink extends EventEmitter {
       });
     }).catch(err => {
       this.totalErrors++;
+      const fails = (this.failCounts.get(slave.deviceId) || 0) + 1;
+      this.failCounts.set(slave.deviceId, fails);
       this.emit('notice', { 
         linkId: this.linkId, 
         level: 'warn', 
-        msg: `从站${slave.slave}(${slave.label}) 读取失败: ${err.message}` 
+        msg: `从站${slave.slave}(${slave.label}) 读取失败(${fails}/${OFFLINE_AFTER_FAILS}): ${err.message}` 
       });
+      // 连续失败达到阈值：置离线（只广播一次，恢复数据后自动回在线）
+      if (fails === OFFLINE_AFTER_FAILS) {
+        this.emit('offline', {
+          deviceId: slave.deviceId, label: slave.label || slave.deviceId,
+          linkId: this.linkId, host: this.host, port: this.port, slave: slave.slave,
+          ts: Date.now()
+        });
+      }
     });
     
     this._scheduleNext();
@@ -175,7 +211,8 @@ class ModbusTcpLink extends EventEmitter {
    *    功能码 04 = 读输入寄存器 RO（本安防爆传感器标准用法）
    */
   _readAllRegisters(slave) {
-    return this._sendRead(slave.slave, READ_START_REG, READ_REG_COUNT).then(regs => {
+    const attempts = Math.max(0, this.retries) + 1;
+    const attempt = (n) => this._sendRead(slave.slave, READ_START_REG, READ_REG_COUNT).then(regs => {
       // regs 是 [reg1000, reg1001, reg1002, reg1003, reg1004, reg1005, reg1006, reg1007, reg1008]
       return {
         // 温度：寄存器 1000-1001 (float32)
@@ -193,7 +230,14 @@ class ModbusTcpLink extends EventEmitter {
         // 报警状态：寄存器 1008 (uint16)
         alarm: regs[8]
       };
+    }).catch(err => {
+      if (n + 1 < attempts) {
+        // 间隔 50ms 后再试，避免异常时连续冲击设备
+        return new Promise(r => setTimeout(r, 50)).then(() => attempt(n + 1));
+      }
+      throw err;
     });
+    return attempt(0);
   }
   
   /**
