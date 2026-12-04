@@ -216,15 +216,20 @@ export function showHistoryFrame(idx){
   }
 }
 
+// 暂停回放：停定时器、按钮复位、清空星号与图表游标（未在播放时不做任何事，避免清掉手动选中的帧）
+export function pauseHistoryPlay(){
+  if(!state.historyPlayTimer) return;
+  clearInterval(state.historyPlayTimer); state.historyPlayTimer = null;
+  $('hPlayBtn').textContent = '▶ 自动播放';
+  const prevIdx = state.historyPlayIdx;
+  state.historyPlayIdx = -1;
+  updateHistTableSelection(prevIdx);
+  drawHistChart();
+}
+
 export function toggleHistoryPlay(){
   if(state.historyPlayTimer){
-    clearInterval(state.historyPlayTimer); state.historyPlayTimer = null;
-    $('hPlayBtn').textContent = '▶ 自动播放';
-    // 暂停后清空星号与图表游标，避免与手动单点选帧交互混淆
-    const prevIdx = state.historyPlayIdx;
-    state.historyPlayIdx = -1;
-    updateHistTableSelection(prevIdx);
-    drawHistChart();
+    pauseHistoryPlay();
   } else {
     if(!state.historyData.length){ alert('请先查询历史数据'); return; }
     // 播放顺序与明细表一致：序号1（最新，图表最左点）→ 序号2 → ...，在图上从左往右跳动
@@ -243,4 +248,37 @@ export function toggleHistoryPlay(){
       showHistoryFrame(state.historySorted[nextPos].idx);
     }, 200);  // 每200ms播放1帧
   }
+}
+
+// 历史回放控件接线：查询、最近1小时、自动播放、分页、每页条数
+export function initHistoryControls(){
+  $('hLoadBtn').onclick = loadHistory;
+  $('hQuickBtn').onclick = () => {
+    const now = new Date();
+    const then = new Date(now.getTime() - 3600*1000);
+    $('hStartDate').value = then.toISOString().slice(0,10);
+    $('hStartTime').value = `${pad(then.getHours())}:${pad(then.getMinutes())}`;
+    $('hEndDate').value = now.toISOString().slice(0,10);
+    $('hEndTime').value = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
+    loadHistory();
+  };
+  $('hPlayBtn').onclick = toggleHistoryPlay;
+
+  document.querySelectorAll('#histPager .pager-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const pages = histTotalPages();
+      if(!state.historySorted.length) return;
+      const act = btn.dataset.page;
+      if(act === 'first') state.historyPage = 1;
+      else if(act === 'prev') state.historyPage = Math.max(1, state.historyPage - 1);
+      else if(act === 'next') state.historyPage = Math.min(pages, state.historyPage + 1);
+      else if(act === 'last') state.historyPage = pages;
+      renderHistTable();
+    });
+  });
+  $('histPageSize').addEventListener('change', e => {
+    state.historyPageSize = parseInt(e.target.value, 10) || 20;
+    state.historyPage = 1;   // 切换每页条数后回到首页，避免越界空白页
+    renderHistTable();
+  });
 }

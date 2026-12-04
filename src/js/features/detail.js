@@ -2,7 +2,7 @@ import { state } from '../core/state.js';
 import { LVN, LVC } from '../core/constants.js';
 import { $, pad } from '../core/dom.js';
 import { api } from '../core/api.js';
-import { updateHistPager, renderHistTable, drawHistChart } from './history.js';
+import { updateHistPager, renderHistTable, drawHistChart, pauseHistoryPlay } from './history.js';
 
 export function setGaugeNeedle(id, volts, level){
   const needle = $(id);
@@ -106,11 +106,19 @@ export function resetHistoryView(){
 }
 
 export function switchTab(tab){
+  pauseHistoryPlay();   // 切换 Tab 时自动暂停历史回放
   document.querySelectorAll('.modal-tab').forEach(t => t.classList.toggle('active', t.dataset.tab===tab));
   $('tab-realtime').style.display = tab==='realtime' ? '' : 'none';
   $('tab-history').style.display = tab==='history' ? '' : 'none';
   if(tab==='history') renderHistTable();
   redrawActiveDetailChart();
+}
+
+// 详情弹窗事件接线：关闭按钮、实时/历史 Tab 切换、窗口尺寸变化重绘
+export function initDetailModal(){
+  $('dClose').onclick = () => closeDetail();
+  document.querySelectorAll('.modal-tab').forEach(tab => tab.onclick = () => switchTab(tab.dataset.tab));
+  window.addEventListener('resize', redrawActiveDetailChart);
 }
 
 export function redrawActiveDetailChart(){

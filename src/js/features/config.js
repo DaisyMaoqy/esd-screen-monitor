@@ -1,7 +1,7 @@
 import { state } from '../core/state.js';
 import { $ } from '../core/dom.js';
 import { api } from '../core/api.js';
-import { updateBuzzerBtn } from './buzzer.js';
+import { playBuzzPattern, updateBuzzerBtn } from './buzzer.js';
 
 export function cfgFieldLabel(el){ return el.dataset.field || '该字段'; }
 
@@ -174,4 +174,132 @@ export function renderConfigLinks(links){
       renderConfigLinks(state.cfgCurrent.links);
     };
   });
+}
+
+// 配置弹窗事件接线：输入限制/校验、打开关闭、新增链路、保存、恢复默认、试听
+export function initConfigModal(){
+  // 文本输入在超限前拦截；数字输入在 input 事件中截回超长位数（type=number 不支持 maxlength）
+  document.addEventListener('beforeinput', e => {
+    const el = e.target;
+    if(!el.matches || !el.matches('#configModal input[maxlength]') || el.type === 'number' || e.isComposing) return;
+    if(e.inputType.startsWith('delete') || e.inputType === 'insertCompositionText' || !e.data) return;
+    const max = parseInt(el.getAttribute('maxlength'), 10);
+    const start = el.selectionStart == null ? el.value.length : el.selectionStart;
+    const end = el.selectionEnd == null ? start : el.selectionEnd;
+    const nextLen = Array.from(el.value).length - (end - start) + Array.from(e.data).length;
+    if(nextLen > max){ e.preventDefault(); warnCfgInput(el, `${cfgFieldLabel(el)}最长${max}个字符，超出内容已禁止输入`); }
+  });
+  document.addEventListener('input', e => {
+    const el = e.target;
+    if(!el.matches || !el.matches('#configModal input[data-field]')) return;
+    el.classList.remove('cfg-warn');
+    let limitMsg = '';
+    const maxLen = parseInt(el.getAttribute('maxlength'), 10);
+    if(maxLen > 0 && Array.from(el.value).length > maxLen){
+      el.value = Array.from(el.value).slice(0, maxLen).join('');
+      limitMsg = `${cfgFieldLabel(el)}最长${maxLen}个字符，超出内容已去除`;
+    }
+    const digits = parseInt(el.dataset.digits, 10);
+    if(digits > 0 && el.value.replace(/\D/g,'').length > digits){
+      el.value = el.value.replace(/\D/g,'').slice(0, digits);
+      limitMsg = `${cfgFieldLabel(el)}最多${digits}位数字，超出位数已禁止输入`;
+    }
+    validateCfgField(el, true);
+    if(limitMsg) warnCfgInput(el, limitMsg);
+  });
+
+  $('cfgClose').onclick = closeConfig;
+  $('configModal').onclick = e => { if(e.target.id === 'configModal') closeConfig(); };
+
+  $('cfgAddLink').onclick = () => {
+    // 校验：最新链路（列表顶部）的点位信息未填完整时，禁止继续新增
+    const firstLink = $('cfgLinkList').querySelector('.cfg-link');
+    if(firstLink){
+      const rows = firstLink.querySelectorAll('.cfg-slave');
+      if(!rows.length){
+        alert(`链路 ${firstLink.dataset.id} 还没有从站通道。\n请先点"＋ 添加从站通道"并填写点位信息，再新增链路。`);
+        return;
+      }
+      for(const row of rows){
+        const fields = [
+          { key:'slave',    name:'从站地址', el: row.querySelector('[data-sk="slave"]') },
+          { key:'label',    name:'点位名称', el: row.querySelector('[data-sk="label"]') },
+          { key:'deviceId', name:'通道ID',   el: row.querySelector('[data-sk="deviceId"]') }
+        ];
+        const missing = fields.find(f => !f.el.value.trim());
+        if(missing){
+          alert(`链路 ${firstLink.dataset.id} 有点位未填写完整：【${missing.name}】为空。\n\n请先完善该链路的点位信息（从站地址 / 点位名称 / 通道ID 均必填），再新增链路。`);
+          missing.el.focus();
+          missing.el.style.borderColor = '#fb7185';
+          missing.el.style.boxShadow = '0 0 8px rgba(251,113,133,.5)';
+          setTimeout(() => { missing.el.style.borderColor = ''; missing.el.style.boxShadow = ''; }, 2500);
+          return;
+        }
+      }
+    }
+
+    const links = [...(state.cfgCurrent.links || [])];
+    const maxIdx = links.reduce((m,l) => Math.max(m, parseInt((l.linkId||'').replace(/\D/g,''),10) || 0), 0);
+    const idx = maxIdx + 1;
+    links.unshift({ linkId: 'L'+idx, host:'192.168.1.174', port:4001, interval:1000, timeout:1000, mock:true, slaves:[{slave:1,label:'',deviceId:''}] });
+    state.cfgCurrent.links = links;
+    renderConfigLinks(links);
+  };
+
+  $('cfgSave').onclick = async () => {
+    if(!validateConfigForm()) return;
+    state.cfgCurrent.globalLevels = {
+      level1: parseInt($('cfgT1').value) || 500,
+      level2: parseInt($('cfgT2').value) || 1000,
+      level3: parseInt($('cfgT3').value) || 2500
+    };
+    state.cfgCurrent.buzzer = {
+      enabled: $('cfgBuzzEn').checked,
+      lv1: $('cfgBuzzL1').checked,
+      lv2: $('cfgBuzzL2').checked,
+      lv3: $('cfgBuzzL3').checked
+    };
+    state.buzzCfg = state.cfgCurrent.buzzer;
+    updateBuzzerBtn();
+    const links = [];
+    document.querySelectorAll('.cfg-link').forEach(el => {
+      const link = { linkId: el.dataset.id, slaves: [] };
+      el.querySelectorAll('[data-lk]').forEach(i => link[i.dataset.lk] = i.type==='checkbox' ? i.checked : (i.type==='number'?parseInt(i.value,10):i.value));
+      el.querySelectorAll('.cfg-slave').forEach(s => {
+        const sl = {};
+        s.querySelectorAll('[data-sk]').forEach(i => sl[i.dataset.sk] = i.type==='checkbox' ? i.checked : (i.type==='number'?parseInt(i.value,10):i.value));
+        delete sl.hasLevels;  // 清理旧版字段
+        // 勾选独立阈值：生成 levels 对象覆盖全局（主进程 levelsFor 读取）
+        if(s.querySelector('.indChk') && s.querySelector('.indChk').checked){
+          const gv = k => parseInt(s.querySelector(`[data-lv="${k}"]`).value, 10);
+          const gl = state.cfgCurrent.globalLevels || {level1:500,level2:1000,level3:1500};
+          sl.levels = {
+            level1: gv('t1') || gl.level1,
+            level2: gv('t2') || gl.level2,
+            level3: gv('t3') || gl.level3
+          };
+        }
+        link.slaves.push(sl);
+      });
+      // 保留旧配置中的模拟演示字段（mockBase/mockAmp/mockOffline），DOM 不编辑这些，避免保存时丢失
+      const oldLink = (state.cfgCurrent.links || []).find(x => x.linkId === link.linkId);
+      link.slaves.forEach(sl => {
+        const os = oldLink && (oldLink.slaves || []).find(o => o.deviceId === sl.deviceId && String(o.slave) === String(sl.slave));
+        if(os) ['mockBase','mockAmp','mockOffline'].forEach(k => { if(os[k] != null) sl[k] = os[k]; });
+      });
+      links.push(link);
+    });
+    state.cfgCurrent.links = links;
+    await api.setConfig(state.cfgCurrent);
+    window.currentConfig = state.cfgCurrent;
+    closeConfig();
+  };
+
+  $('cfgReset').onclick = openConfig;
+
+  // 试听：按当前勾选的最高等级播放一组蜂鸣
+  $('cfgBuzzTest').onclick = () => {
+    const lv = $('cfgBuzzL3').checked ? 3 : $('cfgBuzzL2').checked ? 2 : 1;
+    playBuzzPattern(lv);
+  };
 }

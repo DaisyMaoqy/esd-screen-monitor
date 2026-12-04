@@ -1,5 +1,7 @@
 import { $ } from '../core/dom.js';
 import { api } from '../core/api.js';
+import { state } from '../core/state.js';
+import { renderHistTable } from './history.js';
 
 export function openStorage(){
   $('storageModal').classList.add('show');
@@ -73,4 +75,51 @@ export function refreshStorage(){
     $('sPath').textContent = '(读取失败)';
     $('sFileList').innerHTML = '<div style="color:#ff6273;font-size:12px;padding:10px 4px">读取存储信息失败</div>';
   });
+}
+
+// 存储概览弹窗事件接线：打开/关闭、刷新、打开目录、更换目录、清空数据
+export function initStorageModal(){
+  $('storageBtn').onclick = openStorage;
+  $('storageClose').onclick = closeStorage;
+  $('storageRefresh').onclick = refreshStorage;
+  $('storageModal').onclick = e => { if(e.target.id === 'storageModal') closeStorage(); };
+
+  $('storageOpenFolder').onclick = () => api.openDbFolder();
+  $('storageChooseFolder').onclick = async () => {
+    if(!confirm('更改后，新数据将在软件重启后写入新目录。\n已有历史数据仍保留在原目录，不会自动迁移。\n\n是否继续选择目录？')) return;
+    const btn = $('storageChooseFolder');
+    btn.disabled = true;
+    try{
+      const r = await api.chooseDbFolder();
+      if(r && r.ok){
+        $('sPathNotice').textContent = '新目录（重启软件后生效）：' + r.path;
+        $('sPathNotice').style.color = '#fbbf24';
+        alert('存储目录已保存：\n' + r.path + '\n\n请通过托盘右键“退出程序”，再重新启动软件。\n旧目录中的历史数据不会被删除或自动迁移。');
+      }else if(r && !r.canceled){
+        alert('更改存储目录失败：' + (r.msg || '未知错误'));
+      }
+    }catch(e){ alert('更改存储目录失败：' + e.message); }
+    btn.disabled = false;
+  };
+
+  // 一键清空（真实接入前清理演示数据）
+  $('storageClear').onclick = async () => {
+    if(!confirm('⚠️ 确定要清空全部历史数据吗？\n\n将删除所有年度数据文件（esd_*.json），不可恢复！\n当前采集配置（链路/点位/阈值）不受影响。')) return;
+    if(!confirm('再次确认：清空后大屏与历史回放将从零开始记录。\n确定继续？')) return;
+    const btn = $('storageClear');
+    btn.disabled = true; btn.textContent = '清空中...';
+    try{
+      const r = await api.clearDb();
+      if(r && r.ok){
+        alert(`✅ 已清空全部数据（删除 ${r.deleted} 个数据文件）\n历史趋势与回放已重置，新数据将继续写入。`);
+        state.historyData = []; state.historySorted = []; state.historyPage = 1; state.historyPlayIdx = -1;
+        renderHistTable();
+        Object.keys(state.trendData).forEach(k => delete state.trendData[k]);
+      } else {
+        alert('清空失败：' + ((r && r.msg) || '未知错误'));
+      }
+    }catch(e){ alert('清空失败：' + e.message); }
+    btn.disabled = false; btn.textContent = '🗑 清空全部数据';
+    refreshStorage();
+  };
 }

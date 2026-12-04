@@ -93,3 +93,10 @@ export function openLinkModal(){
 }
 
 export function closeLinkModal(){ $('linkModal').classList.remove('show'); }
+
+// 链路弹窗事件接线：顶栏入口、关闭按钮、点击遮罩关闭
+export function initLinkModal(){
+  $('linkBtn').onclick = openLinkModal;
+  $('linkClose').onclick = closeLinkModal;
+  $('linkModal').onclick = e => { if(e.target.id === 'linkModal') closeLinkModal(); };
+}
