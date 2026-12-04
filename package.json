@@ -28,7 +28,14 @@
       "!src/css/**",
       "!scripts/**",
       "!README.md",
+      "!使用说明.md",
       "!启动.bat"
+    ],
+    "extraFiles": [
+      {
+        "from": "使用说明.md",
+        "to": "使用说明.md"
+      }
     ],
     "win": {
       "signAndEditExecutable": false,
