@@ -1,10 +1,7 @@
-
-const api = window.screenApi;
-const $ = id => document.getElementById(id);
-const pad = n => String(n).padStart(2,'0');
-const LVN = ['正常','一级','二级','三级'];
-const LVC = ['#00d9ff','#ffd23f','#ff9f40','#ff6273'];
-const LVCLS = ['lv-blue','lv-yellow','lv-orange','lv-red'];
+import { state } from './core/state.js';
+import { LVN, LVC, LVCLS, MAX_TREND } from './core/constants.js';
+import { $, pad } from './core/dom.js';
+import { api } from './core/api.js';
 
 // ---------- 时钟 ----------
 function updateClock(){
@@ -15,36 +12,25 @@ updateClock();
 setInterval(updateClock, 1000);
 
 // ---------- 采集状态 ----------
-let isCollecting = false;
 $('startBtn').onclick = () => {
-  if(isCollecting){ api.stopCollect(); $('startBtn').textContent='▶ 开始采集'; $('startBtn').classList.remove('running'); $('startBtn').classList.add('primary'); }
+  if(state.isCollecting){ api.stopCollect(); $('startBtn').textContent='▶ 开始采集'; $('startBtn').classList.remove('running'); $('startBtn').classList.add('primary'); }
   else{ api.startCollect(); $('startBtn').textContent='■ 停止采集'; $('startBtn').classList.add('running'); $('startBtn').classList.remove('primary'); }
 };
 $('floatBtn').onclick = () => api.toggleFloat();
 $('configBtn').onclick = () => openConfig();
 
 // ---------- 主数据 ----------
-let currentDevices = [];
-let lastLinks = [];  // 链路状态缓存（勿挂在 api 上：contextBridge 对象只读，赋值会静默失败）
-const trendData = {};  // deviceId -> [{t,v,grade}]
-const MAX_TREND = 120;
-let historyData = [];
-let historySorted = [];   // [{r,idx}] 按时间倒序，供分页与序号使用；historyData 保持正序供趋势/播放
-let historyPage = 1;
-let historyPageSize = 20; // 可选 20/30/50/100
-let historyPlayIdx = -1;
-let historyPlayTimer = null;
 
 // ---------- 实时播报跑马灯 ----------
 // 取当前报警点位（等级降序、电压降序），内容不变时不重排避免动画重启
 function updateTicker(){
   const track = $('tickerTrack');
   if(!track) return;
-  const alarms = (currentDevices||[]).filter(d => d.online && (d.grade||0) >= 1)
+  const alarms = (state.currentDevices||[]).filter(d => d.online && (d.grade||0) >= 1)
     .sort((a,b) => ((b.grade||0)-(a.grade||0)) || (Math.abs(b.value||0)-Math.abs(a.value||0)));
   let html;
   if(!alarms.length){
-    const onlineCnt = (currentDevices||[]).filter(d => d.online).length;
+    const onlineCnt = (state.currentDevices||[]).filter(d => d.online).length;
     html = onlineCnt > 0
       ? `<span>各点位运行正常，无报警 · 当前 ${onlineCnt} 个点位实时监测中</span>`
       : '<span>静电监控系统就绪 · 点击"开始采集"获取实时点位数据</span>';
@@ -60,16 +46,13 @@ function updateTicker(){
 }
 
 // ---------- 蜂鸣报警（Web Audio） ----------
-let buzzCfg = { enabled:true, lv1:true, lv2:true, lv3:true };
-let audioCtx = null;
-let lastBuzzTs = 0;
 function getAudioCtx(){
-  if(!audioCtx){
+  if(!state.audioCtx){
     const AC = window.AudioContext || window.webkitAudioContext;
-    if(AC) audioCtx = new AC();
+    if(AC) state.audioCtx = new AC();
   }
-  if(audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(()=>{});
-  return audioCtx;
+  if(state.audioCtx && state.audioCtx.state === 'suspended') state.audioCtx.resume().catch(()=>{});
+  return state.audioCtx;
 }
 // 浏览器自动播放策略：首次用户交互时解锁音频
 document.addEventListener('click', () => { getAudioCtx(); }, { once:true });
@@ -95,34 +78,34 @@ function playBuzzPattern(level){
   else if(level === 3){ beepOnce(1600, 0, 0.12); beepOnce(1600, 0.18, 0.12); beepOnce(1600, 0.36, 0.12); }
 }
 function maybeBuzz(lvArr){
-  if(!buzzCfg.enabled) return;
+  if(!state.buzzCfg.enabled) return;
   let level = 0;
-  if(lvArr[3] > 0 && buzzCfg.lv3) level = 3;
-  else if(lvArr[2] > 0 && buzzCfg.lv2) level = 2;
-  else if(lvArr[1] > 0 && buzzCfg.lv1) level = 1;
+  if(lvArr[3] > 0 && state.buzzCfg.lv3) level = 3;
+  else if(lvArr[2] > 0 && state.buzzCfg.lv2) level = 2;
+  else if(lvArr[1] > 0 && state.buzzCfg.lv1) level = 1;
   if(!level) return;
   const period = level === 3 ? 1000 : level === 2 ? 2000 : 4000;
   const now = Date.now();
-  if(now - lastBuzzTs >= period){
-    lastBuzzTs = now;
+  if(now - state.lastBuzzTs >= period){
+    state.lastBuzzTs = now;
     playBuzzPattern(level);
   }
 }
 function updateBuzzerBtn(){
-  $('buzzerBtn').innerHTML = buzzCfg.enabled ? '🔊 蜂鸣' : '🔇 已静音';
-  $('buzzerBtn').style.opacity = buzzCfg.enabled ? '1' : '.55';
+  $('buzzerBtn').innerHTML = state.buzzCfg.enabled ? '🔊 蜂鸣' : '🔇 已静音';
+  $('buzzerBtn').style.opacity = state.buzzCfg.enabled ? '1' : '.55';
 }
 api.getConfig().then(c => {
-  if(c && c.buzzer) buzzCfg = Object.assign(buzzCfg, c.buzzer);
+  if(c && c.buzzer) state.buzzCfg = Object.assign(state.buzzCfg, c.buzzer);
   updateBuzzerBtn();
 }).catch(()=>{});
 $('buzzerBtn').onclick = async () => {
-  buzzCfg.enabled = !buzzCfg.enabled;
+  state.buzzCfg.enabled = !state.buzzCfg.enabled;
   updateBuzzerBtn();
   try{
     const c = await api.getConfig();
-    c.buzzer = buzzCfg;
-    cfgCurrent = c;
+    c.buzzer = state.buzzCfg;
+    state.cfgCurrent = c;
     window.currentConfig = c;
     await api.setConfig(c);
   }catch(e){ console.error('蜂鸣开关保存失败', e); }
@@ -130,7 +113,7 @@ $('buzzerBtn').onclick = async () => {
 
 // ---------- 接收入屏数据 ----------
 api.onData(d => {
-  currentDevices = d.devices || [];
+  state.currentDevices = d.devices || [];
   const stats = d.stats || {};
   
   // 左列上：实时概况
@@ -142,8 +125,8 @@ api.onData(d => {
   $('kNodes').textContent = total;
   // 正常点位率 = 正常点位(在线且无报警) / 接入点位（离线计入分母）
   const lv = [0,0,0,0];
-  currentDevices.forEach(x => { lv[x.grade||0]++; });
-  const normalCount = currentDevices.filter(x => x.online && (x.grade||0) === 0).length;
+  state.currentDevices.forEach(x => { lv[x.grade||0]++; });
+  const normalCount = state.currentDevices.filter(x => x.online && (x.grade||0) === 0).length;
   const rateNum = total > 0 ? normalCount * 100 / total : 0;
   const rateText = total > 0 ? rateNum.toFixed(2) + '%' : '--';
   $('kNormalRate').textContent = rateText;
@@ -156,25 +139,25 @@ api.onData(d => {
   $('kLv3').textContent = lv[3];
   maybeBuzz(lv);  // 一/二/三级报警触发蜂鸣（受开关控制）
   let peakV = 0;
-  currentDevices.forEach(d => {
+  state.currentDevices.forEach(d => {
     const cur = Math.abs((d.value||0)*1000);
     peakV = Math.max(peakV, cur);
-    const td = trendData[d.deviceId];
+    const td = state.trendData[d.deviceId];
     if(td) td.forEach(p => { peakV = Math.max(peakV, Math.abs(p.v||0)); });
   });
   $('kPeak').textContent = peakV > 0 ? Math.round(peakV).toLocaleString('en-US') : '--';
   
   // 更新趋势缓冲
-  currentDevices.forEach(x => {
+  state.currentDevices.forEach(x => {
     if(x.online && x.value != null){
-      const arr = trendData[x.deviceId] = trendData[x.deviceId] || [];
+      const arr = state.trendData[x.deviceId] = state.trendData[x.deviceId] || [];
       arr.push({ t: x.ts || Date.now(), v: Math.round((x.value||0)*1000), grade: x.grade || 0 });
       if(arr.length > MAX_TREND) arr.shift();
     }
   });
   
-  lastLinks = d.links || [];
-  renderLinkStatus(lastLinks);
+  state.lastLinks = d.links || [];
+  renderLinkStatus(state.lastLinks);
   renderDataTable();
   renderOfflineTable();
   drawMainTrend();
@@ -182,14 +165,14 @@ api.onData(d => {
   updateTicker();
 
   // 如果详情弹窗打开，实时更新
-  if(activeDeviceId){
-    const dev = currentDevices.find(x => x.deviceId === activeDeviceId);
+  if(state.activeDeviceId){
+    const dev = state.currentDevices.find(x => x.deviceId === state.activeDeviceId);
     if(dev) updateRealtimeDetail(dev);
   }
 });
 
 api.onCollectState(s => {
-  isCollecting = s.collecting;
+  state.isCollecting = s.collecting;
   $('startBtn').textContent = s.collecting ? '■ 停止采集' : '▶ 开始采集';
   $('startBtn').classList.toggle('running', s.collecting);
   $('startBtn').classList.toggle('primary', !s.collecting);
@@ -284,7 +267,7 @@ function renderLinkModal(links){
 
 function openLinkModal(){
   $('linkModal').classList.add('show');
-  renderLinkModal(lastLinks);
+  renderLinkModal(state.lastLinks);
 }
 function closeLinkModal(){ $('linkModal').classList.remove('show'); }
 
@@ -295,16 +278,16 @@ $('linkModal').onclick = e => { if(e.target.id === 'linkModal') closeLinkModal()
 // ---------- 数据表格 ----------
 function renderDataTable(){
   const tb = $('dataTable');
-  if(!currentDevices.length){ tb.innerHTML = '<tr><td colspan="7" style="text-align:center;color:#7fa8d4;padding:20px">等待数据...</td></tr>'; return; }
+  if(!state.currentDevices.length){ tb.innerHTML = '<tr><td colspan="7" style="text-align:center;color:#7fa8d4;padding:20px">等待数据...</td></tr>'; return; }
   
   // 复用行 DOM
   const rows = tb.children;
-  const needRebuild = rows.length !== currentDevices.length || 
-    [...rows].some((tr,i) => tr.dataset.id !== currentDevices[i].deviceId);
+  const needRebuild = rows.length !== state.currentDevices.length || 
+    [...rows].some((tr,i) => tr.dataset.id !== state.currentDevices[i].deviceId);
   
   if(needRebuild){
     tb.innerHTML = '';
-    currentDevices.forEach(d => {
+    state.currentDevices.forEach(d => {
       const tr = document.createElement('tr');
       tr.dataset.id = d.deviceId;
       tr.innerHTML = `<td class="name"></td><td class="id"></td><td class="val"></td><td class="st"></td><td class="tp"></td><td class="hm"></td><td class="tm"></td>`;
@@ -313,7 +296,7 @@ function renderDataTable(){
     });
   }
   
-  currentDevices.forEach((d,i) => {
+  state.currentDevices.forEach((d,i) => {
     const tr = tb.children[i]; if(!tr) return;
     tr.querySelector('.name').textContent = d.label || d.deviceId;
     tr.querySelector('.id').textContent = d.deviceId;
@@ -336,7 +319,7 @@ function renderDataTable(){
 }
 
 function renderOfflineTable(){
-  const off = currentDevices.filter(d => !d.online);
+  const off = state.currentDevices.filter(d => !d.online);
   const tb = $('offlineTable');
   const cnt = $('offlineCount');
   cnt.textContent = off.length;
@@ -356,10 +339,9 @@ function renderOfflineTable(){
 }
 
 // ---------- 主趋势图（多路叠加） ----------
-let mainChartCanvas;
 function drawMainTrend(){
-  if(!mainChartCanvas) mainChartCanvas = $('mainChart');
-  const cv = mainChartCanvas;
+  if(!state.mainChartCanvas) state.mainChartCanvas = $('mainChart');
+  const cv = state.mainChartCanvas;
   const ctx = cv.getContext('2d');
   // 使用 canvas 实际内容区，不能把父容器的 padding 计入绘图尺寸，否则坐标轴会偏移
   const pw = Math.floor(cv.clientWidth), ph = Math.floor(cv.clientHeight);
@@ -376,7 +358,7 @@ function drawMainTrend(){
   const t0 = now - SLOTS * SLOT_MS;
   const a = new Array(SLOTS).fill(0);  // 采样记录数：所有在线点位的有效样本，不去重
   const b = new Array(SLOTS).fill(0);  // 告警记录数：上述样本中 grade>=1 的记录，不去重
-  Object.values(trendData).forEach(arr => {
+  Object.values(state.trendData).forEach(arr => {
     if(!arr) return;
     arr.forEach(p => {
       if(p.t < t0 || p.t > now) return;
@@ -393,7 +375,7 @@ function drawMainTrend(){
 
   // ---- 传感器信息条：当前最高电压点位 ----
   let topDev = null, topV = -1;
-  (currentDevices||[]).forEach(d => {
+  (state.currentDevices||[]).forEach(d => {
     if(!d.online) return;
     const v = Math.abs((d.value||0)*1000);
     if(v > topV){ topV = v; topDev = d; }
@@ -456,7 +438,6 @@ function drawMainTrend(){
 }
 
 // ---------- 详情弹窗 ----------
-let activeDeviceId = null;
 
 // 与 esd-desktop 一致：指针角度按 ±3000V 映射，颜色随报警等级变化
 function setGaugeNeedle(id, volts, level){
@@ -499,8 +480,8 @@ function resetDetailView(){
 }
 
 function openDetail(deviceId){
-  activeDeviceId = deviceId;
-  const dev = currentDevices.find(x => x.deviceId === deviceId);
+  state.activeDeviceId = deviceId;
+  const dev = state.currentDevices.find(x => x.deviceId === deviceId);
   if(!dev) return;
 
   // 先全部清空，再加载当前点位信息，杜绝上一个点位残留
@@ -526,7 +507,7 @@ function openDetail(deviceId){
   
   // 加载统计（异步：若用户已切换到其它点位，丢弃本次结果，避免覆盖成别的点位数据）
   api.queryStats({deviceId, rangeDays: 1}).then(s => {
-    if(activeDeviceId !== deviceId) return;
+    if(state.activeDeviceId !== deviceId) return;
     $('sCount').textContent = s.count || '--';
     // queryStats 已将数据库的 kV 换算为 V，这里直接显示，禁止再次乘 1000
     $('sMax').textContent = s.max != null ? Math.round(s.max) + ' V' : '--';
@@ -537,18 +518,18 @@ function openDetail(deviceId){
 }
 
 function closeDetail(){
-  activeDeviceId = null;
+  state.activeDeviceId = null;
   $('detailModal').classList.remove('show');
-  if(historyPlayTimer){ clearInterval(historyPlayTimer); historyPlayTimer = null; }
+  if(state.historyPlayTimer){ clearInterval(state.historyPlayTimer); state.historyPlayTimer = null; }
 }
 
 // 清空历史回放的查询结果与播放状态（每次重新打开弹窗时调用）
 function resetHistoryView(){
-  if(historyPlayTimer){ clearInterval(historyPlayTimer); historyPlayTimer = null; }
-  historyData = [];
-  historySorted = [];
-  historyPage = 1;
-  historyPlayIdx = -1;
+  if(state.historyPlayTimer){ clearInterval(state.historyPlayTimer); state.historyPlayTimer = null; }
+  state.historyData = [];
+  state.historySorted = [];
+  state.historyPage = 1;
+  state.historyPlayIdx = -1;
   $('hRangeInfo').classList.remove('range-warn');
   $('hRangeInfo').textContent = '支持查询近三年数据；单次最多返回 5000 条，超出时仅显示最新部分，请缩小时间范围分段查询';
   $('hPlayBtn').textContent = '▶ 自动播放';
@@ -562,7 +543,7 @@ function resetHistoryView(){
   const hT = $('hTemp'); if(hT){ hT.textContent = '--'; }
   const hH = $('hHum'); if(hH){ hH.textContent = '--'; }
   const hTot = $('hTotal'); if(hTot){ hTot.textContent = '--'; }
-  // 图表不清：drawHistChart 会用空 historyData 重新 setOption，标题自动显示"暂无历史数据"
+  // 图表不清：drawHistChart 会用空 state.historyData 重新 setOption，标题自动显示"暂无历史数据"
 }
 
 function switchTab(tab){
@@ -575,8 +556,8 @@ function switchTab(tab){
 
 function redrawActiveDetailChart(){
   requestAnimationFrame(() => {
-    if(!activeDeviceId) return;
-    if($('tab-realtime').style.display !== 'none') drawRealtimeChart(activeDeviceId);
+    if(!state.activeDeviceId) return;
+    if($('tab-realtime').style.display !== 'none') drawRealtimeChart(state.activeDeviceId);
     if($('tab-history').style.display !== 'none') drawHistChart();
   });
 }
@@ -612,14 +593,12 @@ function updateRealtimeDetail(dev){
 }
 
 // 实时趋势：复用 esd-desktop 的 ECharts 样式与更新方式，保留本系统 120 秒窗口
-let rtChart = null;
-let rtChartW = 0, rtChartH = 0;
 function initRealtimeChart(){
-  if(rtChart) return;
+  if(state.rtChart) return;
   const el = $('rtChart');
   if(!window.echarts){ el.textContent = '图表组件加载失败'; return; }
-  rtChart = echarts.init(el, null, {renderer:'canvas'});
-  rtChart.setOption({
+  state.rtChart = echarts.init(el, null, {renderer:'canvas'});
+  state.rtChart.setOption({
     backgroundColor:'transparent', animation:false,
     title:{show:false,text:'等待实时数据...',left:'center',top:'middle',textStyle:{color:'#4a6b85',fontSize:14,fontWeight:400}},
     grid:{left:52,right:18,top:30,bottom:28},
@@ -643,16 +622,16 @@ function drawRealtimeChart(deviceId){
   const pw = Math.floor(el.clientWidth), ph = Math.floor(el.clientHeight);
   if(pw < 100 || ph < 60) return;
   initRealtimeChart();
-  if(!rtChart) return;
-  if(pw !== rtChartW || ph !== rtChartH){
-    rtChartW = pw; rtChartH = ph;
-    rtChart.resize();
+  if(!state.rtChart) return;
+  if(pw !== state.rtChartW || ph !== state.rtChartH){
+    state.rtChartW = pw; state.rtChartH = ph;
+    state.rtChart.resize();
   }
-  const arr = trendData[deviceId] || [];
+  const arr = state.trendData[deviceId] || [];
   // 与参考项目一致：类目轴始终铺满；达到 120 条后 onData 已 shift，曲线整体向左滚动
   const labels = arr.map(p => new Date(p.t || Date.now()).toLocaleTimeString('zh-CN',{hour12:false}));
   const values = arr.map(p => p.v);
-  rtChart.setOption({
+  state.rtChart.setOption({
     title:{show:!arr.length},
     xAxis:{data:labels},
     series:[{data:values}]
@@ -676,29 +655,29 @@ $('hPlayBtn').onclick = toggleHistoryPlay;
 document.querySelectorAll('#histPager .pager-btn').forEach(btn => {
   btn.addEventListener('click', () => {
     const pages = histTotalPages();
-    if(!historySorted.length) return;
+    if(!state.historySorted.length) return;
     const act = btn.dataset.page;
-    if(act === 'first') historyPage = 1;
-    else if(act === 'prev') historyPage = Math.max(1, historyPage - 1);
-    else if(act === 'next') historyPage = Math.min(pages, historyPage + 1);
-    else if(act === 'last') historyPage = pages;
+    if(act === 'first') state.historyPage = 1;
+    else if(act === 'prev') state.historyPage = Math.max(1, state.historyPage - 1);
+    else if(act === 'next') state.historyPage = Math.min(pages, state.historyPage + 1);
+    else if(act === 'last') state.historyPage = pages;
     renderHistTable();
   });
 });
 $('histPageSize').addEventListener('change', e => {
-  historyPageSize = parseInt(e.target.value, 10) || 20;
-  historyPage = 1;   // 切换每页条数后回到首页，避免越界空白页
+  state.historyPageSize = parseInt(e.target.value, 10) || 20;
+  state.historyPage = 1;   // 切换每页条数后回到首页，避免越界空白页
   renderHistTable();
 });
 
 function loadHistory(){
-  if(!activeDeviceId){ alert('请先选择点位'); return; }
+  if(!state.activeDeviceId){ alert('请先选择点位'); return; }
   const sd = $('hStartDate').value + 'T' + $('hStartTime').value;
   const ed = $('hEndDate').value + 'T' + $('hEndTime').value;
   const startTs = new Date(sd).getTime();
   const endTs = new Date(ed).getTime();
   if(isNaN(startTs)||isNaN(endTs)||startTs>=endTs){ alert('时间范围无效'); return; }
-  const did = activeDeviceId;  // 记录发起查询时的点位，异步返回时校验，防止切换点位后被旧结果覆盖
+  const did = state.activeDeviceId;  // 记录发起查询时的点位，异步返回时校验，防止切换点位后被旧结果覆盖
 
   $('hRangeInfo').classList.remove('range-warn');
   $('hRangeInfo').textContent = '加载中...';
@@ -708,23 +687,23 @@ function loadHistory(){
 
   // 并行取「记录」与「区间总数」，判断是否被单次 5000 条上限截断
   Promise.all([
-    api.queryHistory({deviceId: activeDeviceId, startTs, endTs, limit: 5000}),
-    api.queryHistoryCount({deviceId: activeDeviceId, startTs, endTs})
+    api.queryHistory({deviceId: state.activeDeviceId, startTs, endTs, limit: 5000}),
+    api.queryHistoryCount({deviceId: state.activeDeviceId, startTs, endTs})
   ]).then(([rows, total]) => {
-    if(activeDeviceId !== did) return;  // 已切换点位，丢弃本次结果
-    historyData = rows || [];
-    const totalCount = (typeof total === 'number' && !isNaN(total)) ? total : historyData.length;
-    const truncated = totalCount > historyData.length;
-    historySorted = historyData.map((r,idx) => ({r,idx})).sort((a,b) => b.r.timestamp - a.r.timestamp);
-    historyPage = 1;
+    if(state.activeDeviceId !== did) return;  // 已切换点位，丢弃本次结果
+    state.historyData = rows || [];
+    const totalCount = (typeof total === 'number' && !isNaN(total)) ? total : state.historyData.length;
+    const truncated = totalCount > state.historyData.length;
+    state.historySorted = state.historyData.map((r,idx) => ({r,idx})).sort((a,b) => b.r.timestamp - a.r.timestamp);
+    state.historyPage = 1;
     if(truncated){
       $('hRangeInfo').classList.add('range-warn');
-      $('hRangeInfo').innerHTML = `⚠ 该区间共 <b>${totalCount.toLocaleString()}</b> 条，单次查询上限 5000 条，已显示最新 <b>${historyData.length}</b> 条，请缩小时间范围查看完整明细（跨度 ${spanText}）`;
+      $('hRangeInfo').innerHTML = `⚠ 该区间共 <b>${totalCount.toLocaleString()}</b> 条，单次查询上限 5000 条，已显示最新 <b>${state.historyData.length}</b> 条，请缩小时间范围查看完整明细（跨度 ${spanText}）`;
     } else {
       $('hRangeInfo').textContent = `查询到 ${totalCount.toLocaleString()} 条记录（跨度 ${spanText}），明细最新在前（${rangeStr}）`;
     }
     
-    if(!historyData.length){
+    if(!state.historyData.length){
       // 空数据：历史 Tab 上方全部复位，不能残留上一次查询的数值
       $('hValue').textContent = '--'; $('hValue').style.color = '#00d9ff';
       $('hLevel').textContent = '该时间段无数据'; $('hLevel').style.color = '#94a3b8';
@@ -739,21 +718,19 @@ function loadHistory(){
     drawHistChart();
     renderHistTable();
     // 默认展示最新一帧：在倒序明细表里最新就是第 1 页，表格不再被翻到末页
-    showHistoryFrame(historyData.length - 1);
+    showHistoryFrame(state.historyData.length - 1);
   }).catch(err => {
     $('hRangeInfo').textContent = '查询失败: ' + (err.message || err);
   });
 }
 
 // 历史回放与实时监测共用 ECharts 视觉风格，保留当前帧联动标记
-let histChart = null;
-let histChartW = 0, histChartH = 0;
 function initHistoryChart(){
-  if(histChart) return;
+  if(state.histChart) return;
   const el = $('histChart');
   if(!window.echarts){ el.textContent = '图表组件加载失败'; return; }
-  histChart = echarts.init(el, null, {renderer:'canvas'});
-  histChart.setOption({
+  state.histChart = echarts.init(el, null, {renderer:'canvas'});
+  state.histChart.setOption({
     backgroundColor:'transparent', animation:false,
     title:{show:true,text:'暂无历史数据，请选择时间查询',left:'center',top:'middle',textStyle:{color:'#4a6b85',fontSize:13,fontWeight:400}},
     grid:{left:52,right:18,top:30,bottom:28},
@@ -777,23 +754,23 @@ function drawHistChart(){
   const pw = Math.floor(el.clientWidth), ph = Math.floor(el.clientHeight);
   if(pw < 100 || ph < 60) return;
   initHistoryChart();
-  if(!histChart) return;
-  if(pw !== histChartW || ph !== histChartH){
-    histChartW = pw; histChartH = ph;
-    histChart.resize();
+  if(!state.histChart) return;
+  if(pw !== state.histChartW || ph !== state.histChartH){
+    state.histChartW = pw; state.histChartH = ph;
+    state.histChart.resize();
   }
 
-  // 用 historySorted（倒序，最新在前）来画，和明细表时间排序完全对齐
-  // 明细表序号1 = historySorted[0] = 图左第1点；markLine/markPoint 也跟着倒序定位
-  const pts = historySorted.map(item => ({ t: item.r.timestamp, v: item.r.value * 1000 }));
+  // 用 state.historySorted（倒序，最新在前）来画，和明细表时间排序完全对齐
+  // 明细表序号1 = state.historySorted[0] = 图左第1点；markLine/markPoint 也跟着倒序定位
+  const pts = state.historySorted.map(item => ({ t: item.r.timestamp, v: item.r.value * 1000 }));
   const labels = pts.map(p => new Date(p.t).toLocaleTimeString('zh-CN',{hour12:false}));
   const values = pts.map(p => Math.round(p.v));
-  // historyPlayIdx 存的是 historyData 的原始索引；需换算为 historySorted 里的位置
-  const playPos = historyPlayIdx >= 0
-    ? historySorted.findIndex(item => item.idx === historyPlayIdx)
+  // state.historyPlayIdx 存的是 state.historyData 的原始索引；需换算为 state.historySorted 里的位置
+  const playPos = state.historyPlayIdx >= 0
+    ? state.historySorted.findIndex(item => item.idx === state.historyPlayIdx)
     : -1;
 
-  histChart.setOption({
+  state.histChart.setOption({
     title:{show:!pts.length},
     xAxis:{data:labels},
     series:[{
@@ -808,50 +785,50 @@ function drawHistChart(){
   });
 }
 
-function histTotalPages(){ return Math.max(1, Math.ceil(historySorted.length / historyPageSize)); }
+function histTotalPages(){ return Math.max(1, Math.ceil(state.historySorted.length / state.historyPageSize)); }
 
 // 某原始帧 idx 在倒序列表中的显示序号（从1开始）
 function histDisplayNo(idx){
-  const pos = historySorted.findIndex(item => item.idx === idx);
+  const pos = state.historySorted.findIndex(item => item.idx === idx);
   return pos < 0 ? idx + 1 : pos + 1;
 }
 // 某原始帧 idx 所在页码（1-based），播放时自动翻到当前行所在页
 function pageOfHistIdx(idx){
-  const pos = historySorted.findIndex(item => item.idx === idx);
+  const pos = state.historySorted.findIndex(item => item.idx === idx);
   if(pos < 0) return 1;
-  return Math.floor(pos / historyPageSize) + 1;
+  return Math.floor(pos / state.historyPageSize) + 1;
 }
 
 function updateHistPager(){
-  const total = historySorted.length;
+  const total = state.historySorted.length;
   const pages = histTotalPages();
-  if(historyPage > pages) historyPage = pages;
-  if(historyPage < 1) historyPage = 1;
-  $('histPageInfo').textContent = total ? `共 ${total} 条 · 第 ${historyPage}/${pages} 页` : '共 0 条 · 第 0/0 页';
+  if(state.historyPage > pages) state.historyPage = pages;
+  if(state.historyPage < 1) state.historyPage = 1;
+  $('histPageInfo').textContent = total ? `共 ${total} 条 · 第 ${state.historyPage}/${pages} 页` : '共 0 条 · 第 0/0 页';
   document.querySelectorAll('#histPager .pager-btn').forEach(btn => {
     const act = btn.dataset.page;
     let disabled = !total;
-    if(act === 'first' || act === 'prev') disabled = disabled || historyPage <= 1;
-    if(act === 'next' || act === 'last') disabled = disabled || historyPage >= pages;
+    if(act === 'first' || act === 'prev') disabled = disabled || state.historyPage <= 1;
+    if(act === 'next' || act === 'last') disabled = disabled || state.historyPage >= pages;
     btn.disabled = disabled;
   });
 }
 
 function renderHistTable(){
   const tb = $('histTableBody');
-  // historyData 保持时间正序供趋势图/播放使用；historySorted 按最新时间倒序，仅渲染当前页
+  // state.historyData 保持时间正序供趋势图/播放使用；state.historySorted 按最新时间倒序，仅渲染当前页
   const pages = histTotalPages();
-  if(historyPage > pages) historyPage = pages;
-  if(historyPage < 1) historyPage = 1;
-  const start = (historyPage - 1) * historyPageSize;
-  const pageRows = historySorted.slice(start, start + historyPageSize);
+  if(state.historyPage > pages) state.historyPage = pages;
+  if(state.historyPage < 1) state.historyPage = 1;
+  const start = (state.historyPage - 1) * state.historyPageSize;
+  const pageRows = state.historySorted.slice(start, start + state.historyPageSize);
   tb.innerHTML = pageRows.map(({r,idx}, i) => {
     const v = r.value*1000;
     const lv = r.grade || 0;
     const dt = new Date(r.timestamp);
     const fullTime = dt.toLocaleString('zh-CN',{hour12:false});
     const shortTime = `${pad(dt.getMonth()+1)}-${pad(dt.getDate())} ${pad(dt.getHours())}:${pad(dt.getMinutes())}:${pad(dt.getSeconds())}`;
-    const selected = historyPlayIdx===idx;
+    const selected = state.historyPlayIdx===idx;
     return `<tr data-idx="${idx}" style="cursor:pointer;${selected?'background:rgba(251,191,36,.1)':''}" onclick="showHistoryFrame(${idx})">
       <td>${start + i + 1}${selected?' ★':''}</td>
       <td title="${fullTime}">${shortTime}</td>
@@ -867,21 +844,21 @@ function renderHistTable(){
 // 播放时只更新前后两个选中行，避免每200ms整表重建及滚动位置复位
 function updateHistTableSelection(prevIdx){
   const tb = $('histTableBody');
-  [prevIdx, historyPlayIdx].forEach(idx => {
+  [prevIdx, state.historyPlayIdx].forEach(idx => {
     if(idx == null || idx < 0) return;
     const tr = tb.querySelector(`tr[data-idx="${idx}"]`);
     if(!tr) return;
-    const selected = idx === historyPlayIdx;
+    const selected = idx === state.historyPlayIdx;
     tr.cells[0].textContent = histDisplayNo(idx) + (selected ? ' ★' : '');
     tr.style.background = selected ? 'rgba(251,191,36,.1)' : '';
   });
 }
 
 function showHistoryFrame(idx){
-  if(idx < 0 || idx >= historyData.length) return;
-  const prevIdx = historyPlayIdx;
-  historyPlayIdx = idx;
-  const r = historyData[idx];
+  if(idx < 0 || idx >= state.historyData.length) return;
+  const prevIdx = state.historyPlayIdx;
+  state.historyPlayIdx = idx;
+  const r = state.historyData[idx];
   const v = r.value*1000;
   const lv = r.grade || 0;
   
@@ -894,13 +871,13 @@ function showHistoryFrame(idx){
   
   $('hTemp').textContent = r.temperature || '--';
   $('hHum').textContent = r.humidity || '--';
-  $('hTotal').textContent = historyData.length;
+  $('hTotal').textContent = state.historyData.length;
   
   drawHistChart();
   // 当前帧不在当前页时自动翻页并高亮；在当前页时只更新选中行，避免整表重绘
-  const targetPage = pageOfHistIdx(historyPlayIdx);
-  if(targetPage !== historyPage){
-    historyPage = targetPage;
+  const targetPage = pageOfHistIdx(state.historyPlayIdx);
+  if(targetPage !== state.historyPage){
+    state.historyPage = targetPage;
     renderHistTable();
   } else {
     updateHistTableSelection(prevIdx);
@@ -908,16 +885,16 @@ function showHistoryFrame(idx){
 }
 
 function toggleHistoryPlay(){
-  if(historyPlayTimer){
-    clearInterval(historyPlayTimer); historyPlayTimer = null;
+  if(state.historyPlayTimer){
+    clearInterval(state.historyPlayTimer); state.historyPlayTimer = null;
     $('hPlayBtn').textContent = '▶ 自动播放';
   } else {
-    if(!historyData.length){ alert('请先查询历史数据'); return; }
-    if(historyPlayIdx < 0) historyPlayIdx = 0;
+    if(!state.historyData.length){ alert('请先查询历史数据'); return; }
+    if(state.historyPlayIdx < 0) state.historyPlayIdx = 0;
     $('hPlayBtn').textContent = '⏸ 暂停';
-    historyPlayTimer = setInterval(() => {
-      historyPlayIdx = (historyPlayIdx + 1) % historyData.length;
-      showHistoryFrame(historyPlayIdx);
+    state.historyPlayTimer = setInterval(() => {
+      state.historyPlayIdx = (state.historyPlayIdx + 1) % state.historyData.length;
+      showHistoryFrame(state.historyPlayIdx);
     }, 200);  // 每200ms播放1帧
   }
 }
@@ -1028,9 +1005,9 @@ $('storageClear').onclick = async () => {
     const r = await api.clearDb();
     if(r && r.ok){
       alert(`✅ 已清空全部数据（删除 ${r.deleted} 个数据文件）\n历史趋势与回放已重置，新数据将继续写入。`);
-      historyData = []; historySorted = []; historyPage = 1; historyPlayIdx = -1;
+      state.historyData = []; state.historySorted = []; state.historyPage = 1; state.historyPlayIdx = -1;
       renderHistTable();
-      Object.keys(trendData).forEach(k => delete trendData[k]);
+      Object.keys(state.trendData).forEach(k => delete state.trendData[k]);
     } else {
       alert('清空失败：' + ((r && r.msg) || '未知错误'));
     }
@@ -1053,11 +1030,11 @@ function fitStatCards(){
     grid.style.setProperty('--cs', scale.toFixed(3));
   });
 }
-window.addEventListener('resize', () => { fitStatCards(); drawMainTrend(); drawFactoryBar(); if(activeDeviceId) drawRealtimeChart(activeDeviceId); });
+window.addEventListener('resize', () => { fitStatCards(); drawMainTrend(); drawFactoryBar(); if(state.activeDeviceId) drawRealtimeChart(state.activeDeviceId); });
 fitStatCards();
 setTimeout(fitStatCards, 300);
 // 预加载配置（链路弹窗 renderLinkModal 依赖 window.currentConfig）
-api.getConfig().then(c => { window.currentConfig = c; cfgCurrent = c; }).catch(() => {});
+api.getConfig().then(c => { window.currentConfig = c; state.cfgCurrent = c; }).catch(() => {});
 
 // ========== 各厂区静电值对比柱状图 ==========
 // 按 label 前缀分组：BY- / CELL- / ARRAY- / CF- / PV- / DET- / TEST- / RSC- / 默认Lx
@@ -1075,7 +1052,7 @@ function drawFactoryBar(){
   ctx.setTransform(dpr,0,0,dpr,0,0);
   ctx.clearRect(0,0,W,H);
 
-  if(!currentDevices || currentDevices.length === 0){
+  if(!state.currentDevices || state.currentDevices.length === 0){
     ctx.fillStyle='#5f7691'; ctx.font='11px sans-serif'; ctx.textAlign='center';
     ctx.fillText('等待采集启动...', W/2, H/2); return;
   }
@@ -1083,7 +1060,7 @@ function drawFactoryBar(){
   // 分组
   const groups = new Map();
   const prefixes = ['BY-','CELL-','ARRAY-','CF-','PV-','DET-','TEST-','RSC-'];
-  currentDevices.forEach(d => {
+  state.currentDevices.forEach(d => {
     const lbl = d.label || d.deviceId || '?';
     let key = '其他';
     for(const p of prefixes){ if(lbl.startsWith(p)){ key = p.replace('-',''); break; } }
@@ -1101,7 +1078,7 @@ function drawFactoryBar(){
     arr.forEach(d => {
       cur = Math.max(cur, Math.abs((d.value||0)*1000));
       if(d.online && (d.grade||0) >= 1) alarm++;
-      const td = trendData[d.deviceId];
+      const td = state.trendData[d.deviceId];
       if(td) td.forEach(p => { peak = Math.max(peak, Math.abs(p.v||0)); });
     });
     a.push(Math.round(cur)); b.push(Math.round(Math.max(peak, cur)));
@@ -1156,8 +1133,6 @@ function drawFactoryBar(){
 }
 
 // ========== 配置弹窗 ==========
-let cfgCurrent = null;
-let cfgHintTimer = null;
 
 function cfgFieldLabel(el){ return el.dataset.field || '该字段'; }
 function showCfgHint(el, msg, persistent){
@@ -1165,9 +1140,9 @@ function showCfgHint(el, msg, persistent){
   hint.textContent = msg;
   hint.dataset.field = cfgFieldLabel(el);
   hint.dataset.persistent = persistent ? '1' : '0';
-  clearTimeout(cfgHintTimer);
+  clearTimeout(state.cfgHintTimer);
   if(!persistent){
-    cfgHintTimer = setTimeout(() => {
+    state.cfgHintTimer = setTimeout(() => {
       el.classList.remove('cfg-warn');
       if(hint.dataset.field === cfgFieldLabel(el) && hint.dataset.persistent === '0') hint.textContent = '';
     }, 2600);
@@ -1266,20 +1241,20 @@ document.addEventListener('input', e => {
 });
 
 async function openConfig(){
-  cfgCurrent = await api.getConfig();
-  window.currentConfig = cfgCurrent;
-  const lv = cfgCurrent.globalLevels || {level1:500, level2:1000, level3:2500};
+  state.cfgCurrent = await api.getConfig();
+  window.currentConfig = state.cfgCurrent;
+  const lv = state.cfgCurrent.globalLevels || {level1:500, level2:1000, level3:2500};
   $('cfgT1').value = lv.level1;
   $('cfgT2').value = lv.level2;
   $('cfgT3').value = lv.level3;
-  const bz = cfgCurrent.buzzer || {enabled:true,lv1:true,lv2:true,lv3:true};
-  buzzCfg = Object.assign({enabled:true,lv1:true,lv2:true,lv3:true}, bz);
-  $('cfgBuzzEn').checked = buzzCfg.enabled;
-  $('cfgBuzzL1').checked = buzzCfg.lv1;
-  $('cfgBuzzL2').checked = buzzCfg.lv2;
-  $('cfgBuzzL3').checked = buzzCfg.lv3;
+  const bz = state.cfgCurrent.buzzer || {enabled:true,lv1:true,lv2:true,lv3:true};
+  state.buzzCfg = Object.assign({enabled:true,lv1:true,lv2:true,lv3:true}, bz);
+  $('cfgBuzzEn').checked = state.buzzCfg.enabled;
+  $('cfgBuzzL1').checked = state.buzzCfg.lv1;
+  $('cfgBuzzL2').checked = state.buzzCfg.lv2;
+  $('cfgBuzzL3').checked = state.buzzCfg.lv3;
   updateBuzzerBtn();
-  renderConfigLinks(cfgCurrent.links || []);
+  renderConfigLinks(state.cfgCurrent.links || []);
   $('cfgFormHint').textContent = '';
   document.querySelectorAll('#configModal .cfg-invalid,#configModal .cfg-warn').forEach(el => el.classList.remove('cfg-invalid','cfg-warn'));
   $('configModal').classList.add('show');
@@ -1316,28 +1291,28 @@ $('cfgAddLink').onclick = () => {
     }
   }
 
-  const links = [...(cfgCurrent.links || [])];
+  const links = [...(state.cfgCurrent.links || [])];
   const maxIdx = links.reduce((m,l) => Math.max(m, parseInt((l.linkId||'').replace(/\D/g,''),10) || 0), 0);
   const idx = maxIdx + 1;
   links.unshift({ linkId: 'L'+idx, host:'192.168.1.174', port:4001, interval:1000, timeout:1000, mock:true, slaves:[{slave:1,label:'',deviceId:''}] });
-  cfgCurrent.links = links;
+  state.cfgCurrent.links = links;
   renderConfigLinks(links);
 };
 
 $('cfgSave').onclick = async () => {
   if(!validateConfigForm()) return;
-  cfgCurrent.globalLevels = {
+  state.cfgCurrent.globalLevels = {
     level1: parseInt($('cfgT1').value) || 500,
     level2: parseInt($('cfgT2').value) || 1000,
     level3: parseInt($('cfgT3').value) || 2500
   };
-  cfgCurrent.buzzer = {
+  state.cfgCurrent.buzzer = {
     enabled: $('cfgBuzzEn').checked,
     lv1: $('cfgBuzzL1').checked,
     lv2: $('cfgBuzzL2').checked,
     lv3: $('cfgBuzzL3').checked
   };
-  buzzCfg = cfgCurrent.buzzer;
+  state.buzzCfg = state.cfgCurrent.buzzer;
   updateBuzzerBtn();
   const links = [];
   document.querySelectorAll('.cfg-link').forEach(el => {
@@ -1350,7 +1325,7 @@ $('cfgSave').onclick = async () => {
       // 勾选独立阈值：生成 levels 对象覆盖全局（主进程 levelsFor 读取）
       if(s.querySelector('.indChk') && s.querySelector('.indChk').checked){
         const gv = k => parseInt(s.querySelector(`[data-lv="${k}"]`).value, 10);
-        const gl = cfgCurrent.globalLevels || {level1:500,level2:1000,level3:1500};
+        const gl = state.cfgCurrent.globalLevels || {level1:500,level2:1000,level3:1500};
         sl.levels = {
           level1: gv('t1') || gl.level1,
           level2: gv('t2') || gl.level2,
@@ -1360,16 +1335,16 @@ $('cfgSave').onclick = async () => {
       link.slaves.push(sl);
     });
     // 保留旧配置中的模拟演示字段（mockBase/mockAmp/mockOffline），DOM 不编辑这些，避免保存时丢失
-    const oldLink = (cfgCurrent.links || []).find(x => x.linkId === link.linkId);
+    const oldLink = (state.cfgCurrent.links || []).find(x => x.linkId === link.linkId);
     link.slaves.forEach(sl => {
       const os = oldLink && (oldLink.slaves || []).find(o => o.deviceId === sl.deviceId && String(o.slave) === String(sl.slave));
       if(os) ['mockBase','mockAmp','mockOffline'].forEach(k => { if(os[k] != null) sl[k] = os[k]; });
     });
     links.push(link);
   });
-  cfgCurrent.links = links;
-  await api.setConfig(cfgCurrent);
-  window.currentConfig = cfgCurrent;
+  state.cfgCurrent.links = links;
+  await api.setConfig(state.cfgCurrent);
+  window.currentConfig = state.cfgCurrent;
   closeConfig();
 };
 
@@ -1384,7 +1359,7 @@ $('cfgBuzzTest').onclick = () => {
 function renderConfigLinks(links){
   const list = $('cfgLinkList');
   if(!links.length){ list.innerHTML = '<div style="color:#7fa8d4;text-align:center;padding:30px">暂无链路，点右上角 ＋ 添加</div>'; return; }
-  const gl = (cfgCurrent && cfgCurrent.globalLevels) || {level1:500, level2:1000, level3:1500};
+  const gl = (state.cfgCurrent && state.cfgCurrent.globalLevels) || {level1:500, level2:1000, level3:1500};
   list.innerHTML = links.map((l) => `
     <div class="cfg-link" data-id="${l.linkId}" style="border:1px solid rgba(56,189,248,.2);border-radius:8px;padding:12px 16px;background:rgba(8,28,56,.3)">
       <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px">
@@ -1430,13 +1405,13 @@ function renderConfigLinks(links){
   list.querySelectorAll('[data-action]').forEach(btn => {
     btn.onclick = () => {
       const lid = btn.dataset.id;
-      const link = cfgCurrent.links.find(x => x.linkId === lid);
+      const link = state.cfgCurrent.links.find(x => x.linkId === lid);
       if(!link) return;
       if(btn.dataset.action === 'addSlave'){
         link.slaves = link.slaves || [];
         link.slaves.push({slave: link.slaves.length+1, label:'', deviceId:''});
       } else if(btn.dataset.action === 'rmLink'){
-        cfgCurrent.links = cfgCurrent.links.filter(x => x.linkId !== lid);
+        state.cfgCurrent.links = state.cfgCurrent.links.filter(x => x.linkId !== lid);
       } else if(btn.dataset.action === 'rmSlave'){
         link.slaves.splice(parseInt(btn.dataset.si),1);
       } else if(btn.dataset.action === 'testLink'){
@@ -1445,7 +1420,7 @@ function renderConfigLinks(links){
         else { btn.textContent='仅模拟模式'; setTimeout(()=>{ btn.textContent='测试连接'; btn.disabled=false; }, 1500); }
         return;
       }
-      renderConfigLinks(cfgCurrent.links);
+      renderConfigLinks(state.cfgCurrent.links);
     };
   });
 }
