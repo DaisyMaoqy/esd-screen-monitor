@@ -4,6 +4,10 @@
 
 配套硬件：中科飞龙 JDC-W03ZF 本安型防爆静电传感器（RS485 → 串口服务器 → Modbus-TCP）。
 
+## 界面预览
+
+![主界面](docs/screenshots/main.png)
+
 ## 功能特性
 
 - **多链路多从站采集**：每条串口服务器链路可挂多个传感器，按可配置间隔轮询，支持超时重试与断线检测
@@ -26,6 +30,14 @@
 | 通讯 | Node `net` 自实现 Modbus-TCP（功能码 04 读输入寄存器）+ Mock 模拟链路 |
 | 存储 | JSON 文件按月分文件（预留 SQLite 升级方案） |
 | 打包 | electron-builder（Windows NSIS） |
+
+## 系统架构
+
+![系统架构](docs/architecture.svg)
+
+- 现场层：静电传感器 RS485 总线 → 串口服务器转 Modbus-TCP（功能码 04）
+- 主进程：链路轮询与判级、JSON 落盘、配置与崩溃日志，另有托盘与悬浮球窗口
+- 渲染层：大屏概览、点位详情/历史回放、配置与存储弹窗，经 `preload` contextBridge 与主进程 IPC 通信
 
 ## 目录结构
 

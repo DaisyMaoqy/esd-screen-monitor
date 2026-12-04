@@ -1,0 +1,123 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="760" viewBox="0 0 1400 760" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC',sans-serif">
+  <defs>
+    <marker id="arw" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L8,3 L0,6 Z" fill="#00d9ff"/>
+    </marker>
+    <linearGradient id="bgGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#061225"/>
+      <stop offset="100%" stop-color="#040b16"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1400" height="760" fill="url(#bgGrad)"/>
+
+  <!-- 标题 -->
+  <text x="48" y="62" font-size="26" font-weight="700" fill="#e8f6ff">静电监控大屏监测工具 · 系统架构</text>
+  <text x="48" y="92" font-size="14" fill="#7fa8d4">采集链路 → 主进程 → 渲染进程；渲染层通过 preload contextBridge 与主进程 IPC 通信</text>
+
+  <!-- ===== 第一层：链路 ===== -->
+  <!-- 传感器 -->
+  <g>
+    <rect x="48" y="130" width="250" height="110" rx="10" fill="#0a1e33" stroke="#1b4f7a"/>
+    <rect x="48" y="130" width="4" height="110" fill="#4ade80"/>
+    <text x="72" y="168" font-size="18" font-weight="700" fill="#dff3ff">静电传感器</text>
+    <text x="72" y="196" font-size="13" fill="#8fb7d9">JDC-W03ZF · RS485</text>
+    <text x="72" y="220" font-size="12" fill="#5f8db3">Modbus-RTU · 从站 1~15</text>
+  </g>
+
+  <!-- 串口服务器 -->
+  <g>
+    <rect x="358" y="130" width="250" height="110" rx="10" fill="#0a1e33" stroke="#1b4f7a"/>
+    <rect x="358" y="130" width="4" height="110" fill="#22d3ee"/>
+    <text x="382" y="168" font-size="18" font-weight="700" fill="#dff3ff">串口服务器</text>
+    <text x="382" y="196" font-size="13" fill="#8fb7d9">RS485 → 以太网</text>
+    <text x="382" y="220" font-size="12" fill="#5f8db3">Modbus-TCP : 4001</text>
+  </g>
+
+  <!-- 主进程 -->
+  <g>
+    <rect x="668" y="130" width="320" height="110" rx="10" fill="#0a1e33" stroke="#1b4f7a"/>
+    <rect x="668" y="130" width="4" height="110" fill="#00d9ff"/>
+    <text x="692" y="168" font-size="18" font-weight="700" fill="#dff3ff">主进程 main.js</text>
+    <text x="692" y="196" font-size="13" fill="#8fb7d9">采集调度 · 链路轮询 · 数据落盘</text>
+    <text x="692" y="220" font-size="12" fill="#5f8db3">Electron 28 · Node 环境</text>
+  </g>
+
+  <!-- 渲染进程 -->
+  <g>
+    <rect x="1048" y="130" width="304" height="110" rx="10" fill="#0a1e33" stroke="#1b4f7a"/>
+    <rect x="1048" y="130" width="4" height="110" fill="#a78bfa"/>
+    <text x="1072" y="168" font-size="18" font-weight="700" fill="#dff3ff">渲染进程</text>
+    <text x="1072" y="196" font-size="13" fill="#8fb7d9">screen.html + app.js</text>
+    <text x="1072" y="220" font-size="12" fill="#5f8db3">esbuild 打包 · 本地 ECharts</text>
+  </g>
+
+  <!-- 箭头 -->
+  <line x1="298" y1="185" x2="352" y2="185" stroke="#00d9ff" stroke-width="2" marker-end="url(#arw)"/>
+  <text x="325" y="175" font-size="11" fill="#5f8db3" text-anchor="middle">RS485</text>
+  <line x1="608" y1="185" x2="662" y2="185" stroke="#00d9ff" stroke-width="2" marker-end="url(#arw)"/>
+  <text x="635" y="175" font-size="11" fill="#5f8db3" text-anchor="middle">TCP</text>
+  <line x1="988" y1="185" x2="1042" y2="185" stroke="#00d9ff" stroke-width="2" marker-end="url(#arw)"/>
+  <text x="1015" y="175" font-size="11" fill="#5f8db3" text-anchor="middle">IPC</text>
+
+  <!-- ===== 第二层：细节 ===== -->
+  <!-- 现场接入约定 -->
+  <g>
+    <rect x="48" y="290" width="560" height="250" rx="10" fill="#081a2e" stroke="#123a5e" stroke-dasharray="6 5"/>
+    <text x="72" y="326" font-size="15" font-weight="700" fill="#a5edff">现场接入约定</text>
+    <text x="72" y="360" font-size="13" fill="#8fb7d9">• 功能码 04 读输入寄存器</text>
+    <text x="72" y="390" font-size="13" fill="#8fb7d9">• float32 大端（高字节在前）</text>
+    <text x="72" y="420" font-size="13" fill="#8fb7d9">• 寄存器 1000 温度 / 1002 湿度</text>
+    <text x="72" y="450" font-size="13" fill="#8fb7d9">• 1004 静电压 / 1006 原始值 / 1008 报警</text>
+    <text x="72" y="480" font-size="13" fill="#8fb7d9">• 从站地址 1~15，按现场拨码设置</text>
+    <text x="72" y="510" font-size="13" fill="#8fb7d9">• Mock 模式：无硬件演示与调试</text>
+  </g>
+
+  <!-- 主进程模块 -->
+  <g>
+    <rect x="668" y="290" width="320" height="68" rx="8" fill="#0a1e33" stroke="#1b4f7a"/>
+    <text x="688" y="317" font-size="13" font-weight="700" fill="#dff3ff">链路层</text>
+    <text x="688" y="340" font-size="12" fill="#8fb7d9">ModbusTcpLink / MockLink</text>
+
+    <rect x="668" y="370" width="320" height="68" rx="8" fill="#0a1e33" stroke="#1b4f7a"/>
+    <text x="688" y="397" font-size="13" font-weight="700" fill="#dff3ff">数据层</text>
+    <text x="688" y="420" font-size="12" fill="#8fb7d9">database.js · JSON 按月 → ESD-DB/</text>
+
+    <rect x="668" y="450" width="320" height="68" rx="8" fill="#0a1e33" stroke="#1b4f7a"/>
+    <text x="688" y="477" font-size="13" font-weight="700" fill="#dff3ff">配置与日志</text>
+    <text x="688" y="500" font-size="12" fill="#8fb7d9">ESD-CONFIG · logs/crash.log</text>
+
+    <rect x="668" y="530" width="320" height="68" rx="8" fill="#0a1e33" stroke="#1b4f7a"/>
+    <text x="688" y="557" font-size="13" font-weight="700" fill="#dff3ff">桌面集成</text>
+    <text x="688" y="580" font-size="12" fill="#8fb7d9">系统托盘 · 悬浮球窗口</text>
+  </g>
+
+  <!-- 渲染进程模块 -->
+  <g>
+    <rect x="1048" y="290" width="304" height="68" rx="8" fill="#0a1e33" stroke="#1b4f7a"/>
+    <text x="1068" y="317" font-size="13" font-weight="700" fill="#dff3ff">大屏概览</text>
+    <text x="1068" y="340" font-size="12" fill="#8fb7d9">KPI · 采样统计 · 厂区对比</text>
+
+    <rect x="1048" y="370" width="304" height="68" rx="8" fill="#0a1e33" stroke="#1b4f7a"/>
+    <text x="1068" y="397" font-size="13" font-weight="700" fill="#dff3ff">点位详情 / 历史回放</text>
+    <text x="1068" y="420" font-size="12" fill="#8fb7d9">仪表盘 · ECharts · 分页明细</text>
+
+    <rect x="1048" y="450" width="304" height="68" rx="8" fill="#0a1e33" stroke="#1b4f7a"/>
+    <text x="1068" y="477" font-size="13" font-weight="700" fill="#dff3ff">弹窗</text>
+    <text x="1068" y="500" font-size="12" fill="#8fb7d9">配置 · 存储 · 链路状态</text>
+
+    <rect x="1048" y="530" width="304" height="68" rx="8" fill="#0a1e33" stroke="#1b4f7a"/>
+    <text x="1068" y="557" font-size="13" font-weight="700" fill="#dff3ff">离线资源</text>
+    <text x="1068" y="580" font-size="12" fill="#8fb7d9">lib/echarts.min.js · 无网络依赖</text>
+  </g>
+
+  <!-- 进程边界虚线 -->
+  <line x1="752" y1="240" x2="752" y2="282" stroke="#1b4f7a" stroke-dasharray="5 4"/>
+  <line x1="1152" y1="240" x2="1152" y2="282" stroke="#1b4f7a" stroke-dasharray="5 4"/>
+
+  <!-- 底部说明 -->
+  <line x1="48" y1="620" x2="1352" y2="620" stroke="#123a5e"/>
+  <text x="48" y="652" font-size="13" fill="#7fa8d4">存储路径：开发模式为项目根目录下 ESD-DB/；安装包运行时为 %APPDATA%\esd-screen-monitor\ESD-DB\</text>
+  <text x="48" y="680" font-size="13" fill="#7fa8d4">构建：npm run build（esbuild → out/app.js + out/app.css）；启动：npm start 或双击 启动.bat</text>
+  <text x="48" y="708" font-size="12" fill="#4f7698">图中实线箭头表示数据/控制流；虚线表示进程或模块边界。</text>
+</svg>
