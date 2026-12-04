@@ -8,7 +8,7 @@ import { updateClock } from './features/clock.js';
 import { updateTicker } from './features/ticker.js';
 import { getAudioCtx, maybeBuzz, updateBuzzerBtn } from './features/buzzer.js';
 import { initLinkModal, renderLinkStatus } from './features/links.js';
-import { renderDataTable, renderOfflineTable } from './features/tables.js';
+import { renderDataTable, renderOfflineTable, initTableAutoScroll } from './features/tables.js';
 import { drawMainTrend } from './features/main-trend.js';
 import { drawRealtimeChart, initDetailModal, openDetail, updateRealtimeDetail } from './features/detail.js';
 import { initHistoryControls, showHistoryFrame } from './features/history.js';
@@ -168,6 +168,7 @@ initDetailModal();
 initHistoryControls();
 initStorageModal();
 initConfigModal();
+initTableAutoScroll();
 
 // ========== 各厂区静电值对比柱状图 ==========
 // 按 label 前缀分组：BY- / CELL- / ARRAY- / CF- / PV- / DET- / TEST- / RSC- / 默认Lx
