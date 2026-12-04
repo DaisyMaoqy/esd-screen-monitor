@@ -326,6 +326,23 @@ export function initConfigModal(){
 
   $('cfgReset').onclick = openConfig;
 
+  // 恢复上一次保存前的配置（当前配置会先自动备份，可反复切换）
+  $('cfgRestore').onclick = async () => {
+    if(!window.confirm('恢复上一次保存前的配置？\n当前配置会先自动备份，之后仍可点此切回。')) return;
+    const r = await api.restoreConfigBackup();
+    if(!r || !r.ok){
+      const hint = $('cfgFormHint');
+      if(hint){ hint.style.color = '#fb7185'; hint.textContent = (r && r.msg) || '没有可用的配置备份'; }
+      return;
+    }
+    await openConfig();
+    const hint = $('cfgFormHint');
+    if(hint){
+      hint.style.color = '#22d3ee';
+      hint.textContent = '已恢复到 ' + new Date(r.time).toLocaleString() + ' 保存前的配置';
+    }
+  };
+
   // 试听：按当前勾选的最高等级播放一组蜂鸣
   $('cfgBuzzTest').onclick = () => {
     const lv = $('cfgBuzzL3').checked ? 3 : $('cfgBuzzL2').checked ? 2 : 1;

@@ -255,11 +255,30 @@ function loadConfig() {
 function saveConfig() {
   try {
     fs.mkdirSync(path.dirname(configPath()), { recursive: true });
+    rotateConfigBackup();
     fs.writeFileSync(configPath(), JSON.stringify(config, null, 2), 'utf8');
     return true;
   } catch (e) {
     sendToWindow('app-error', '保存配置失败：' + e.message);
     return false;
+  }
+}
+
+// 保存前轮转备份：bak1 为最近一次、bak2/bak3 更早，最多保留 3 份
+function configBackupPath(i) { return configPath() + '.bak' + i; }
+function rotateConfigBackup() {
+  try {
+    const p = configPath();
+    if (!fs.existsSync(p)) return;
+    for (let i = 3; i >= 2; i--) {
+      const from = configBackupPath(i - 1);
+      if (fs.existsSync(from)) {
+        try { fs.copyFileSync(from, configBackupPath(i)); } catch (e) {}
+      }
+    }
+    fs.copyFileSync(p, configBackupPath(1));
+  } catch (e) {
+    console.warn('[Config] 备份失败:', e.message);
   }
 }
 
@@ -631,6 +650,28 @@ function quitApp() {
 
 // ---------- IPC 路由 ----------
 ipcMain.handle('get-config', () => config);
+
+// 恢复上一次保存前的配置：当前配置会先自动备份，因此可来回切换
+ipcMain.handle('restore-config-backup', () => {
+  for (let i = 1; i <= 3; i++) {
+    const p = configBackupPath(i);
+    if (!fs.existsSync(p)) continue;
+    try {
+      const next = normalizeConfig(JSON.parse(fs.readFileSync(p, 'utf8')));
+      const time = fs.statSync(p).mtimeMs;
+      rotateConfigBackup();
+      config = next;
+      fs.mkdirSync(path.dirname(configPath()), { recursive: true });
+      fs.writeFileSync(configPath(), JSON.stringify(config, null, 2), 'utf8');
+      sendToWindow('config', config);
+      if (collecting) startAll(config);
+      return { ok: true, time, from: i };
+    } catch (e) {
+      return { ok: false, msg: '备份文件损坏：' + e.message };
+    }
+  }
+  return { ok: false, msg: '没有可用的配置备份' };
+});
 
 // 测试连接：直接用界面上当前填写的值探测，无需先保存配置
 //   stage=tcp    → 只验证 IP:端口 是否可达
