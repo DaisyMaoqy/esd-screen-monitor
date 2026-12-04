@@ -16,8 +16,10 @@
 .panel::before,.panel::after{
   content:"";position:absolute;width:14px;height:14px;pointer-events:none;z-index:3
 }
-.panel::before{left:-1px;top:-1px;border-left:2px solid #22d3ee;border-top:2px solid #22d3ee}
-.panel::after{right:-1px;bottom:-1px;border-right:2px solid #22d3ee;border-bottom:2px solid #22d3ee}
+/* 四角装饰线：从面板内边缘 0 起画（不再用 -1px 外扩），避免被 overflow:hidden 裁掉一截，
+   高 DPI/缩放时 2px 线不会被压成亚像素而“缺角” */
+.panel::before{left:0;top:0;border-left:2px solid #22d3ee;border-top:2px solid #22d3ee}
+.panel::after{right:0;bottom:0;border-right:2px solid #22d3ee;border-bottom:2px solid #22d3ee}
 .panel-head{
   height:var(--head-h);flex:none;
   display:flex;align-items:center;justify-content:space-between;
