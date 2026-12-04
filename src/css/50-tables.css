@@ -3,6 +3,8 @@
   flex:none;height:clamp(260px,32vh,380px);
   display:flex;gap:var(--gap);position:relative;z-index:2
 }
+/* 底部点位表：内容超出面板高度时可滚动查看（表头 sticky 固定） */
+.bottom-row .panel-body{overflow-y:auto !important;overflow-x:hidden !important}
 table.grid{width:100%;border-collapse:collapse;font-size:clamp(10px,.6vw,13px);table-layout:fixed}
 table.grid th{
   background:rgba(10,45,76,.96);color:#7dd3fc;font-weight:500;text-align:left;
