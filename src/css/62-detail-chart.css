@@ -10,6 +10,13 @@
   border-radius:4px;padding:5px 8px;font-size:12px;font-family:inherit;outline:none
 }
 .history-controls input:focus,.history-controls select:focus{border-color:#22d3ee}
+/* 深色主题下让原生控件按深色渲染：日历/时钟/下拉箭头/数字步进箭头不再发黑看不清 */
+.history-controls input[type=date],.history-controls input[type=time],.history-controls select,
+.pager-size,.cfg-link input:not([type=checkbox]),#configModal input[type=number]{color-scheme:dark}
+.history-controls input[type=date]::-webkit-calendar-picker-indicator,
+.history-controls input[type=time]::-webkit-calendar-picker-indicator{
+  width:15px;height:15px;opacity:.95;cursor:pointer
+}
 
 /* 串口服务器配置：统一输入框尺寸与深色样式，操作按钮不参与弹性压缩 */
 .cfg-link input:not([type=checkbox]){
