@@ -202,6 +202,12 @@ function normalizeConfig(raw) {
   const cfg = {
     globalLevels: normalizeLevels(src.globalLevels, THRESHOLDS),
     beep: typeof src.beep === 'boolean' ? src.beep : true,
+    buzzer: {
+      enabled: typeof (src.buzzer && src.buzzer.enabled) === 'boolean' ? src.buzzer.enabled : true,
+      lv1: typeof (src.buzzer && src.buzzer.lv1) === 'boolean' ? src.buzzer.lv1 : true,
+      lv2: typeof (src.buzzer && src.buzzer.lv2) === 'boolean' ? src.buzzer.lv2 : true,
+      lv3: typeof (src.buzzer && src.buzzer.lv3) === 'boolean' ? src.buzzer.lv3 : true
+    },
     storagePath: typeof src.storagePath === 'string' && path.isAbsolute(src.storagePath.trim())
       ? path.normalize(src.storagePath.trim()) : '',
     links: []
