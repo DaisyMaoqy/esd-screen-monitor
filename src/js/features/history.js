@@ -220,13 +220,27 @@ export function toggleHistoryPlay(){
   if(state.historyPlayTimer){
     clearInterval(state.historyPlayTimer); state.historyPlayTimer = null;
     $('hPlayBtn').textContent = '▶ 自动播放';
+    // 暂停后清空星号与图表游标，避免与手动单点选帧交互混淆
+    const prevIdx = state.historyPlayIdx;
+    state.historyPlayIdx = -1;
+    updateHistTableSelection(prevIdx);
+    drawHistChart();
   } else {
     if(!state.historyData.length){ alert('请先查询历史数据'); return; }
-    if(state.historyPlayIdx < 0) state.historyPlayIdx = 0;
+    // 播放顺序与明细表一致：序号1（最新，图表最左点）→ 序号2 → ...，在图上从左往右跳动
+    let pos = state.historyPlayIdx >= 0
+      ? state.historySorted.findIndex(item => item.idx === state.historyPlayIdx)
+      : -1;
+    if(pos < 0) pos = 0;
+    state.historyPlayIdx = state.historySorted[pos].idx;
+    showHistoryFrame(state.historyPlayIdx);   // 立即显示起始帧（序号1），避免第一帧被跳过
     $('hPlayBtn').textContent = '⏸ 暂停';
     state.historyPlayTimer = setInterval(() => {
-      state.historyPlayIdx = (state.historyPlayIdx + 1) % state.historyData.length;
-      showHistoryFrame(state.historyPlayIdx);
+      // 按 historySorted（倒序）的位置推进；先算下一帧再交给 showHistoryFrame 赋值，
+      // 否则提前改写 historyPlayIdx 会让 prevIdx 失效，上一帧星号清不掉
+      const cur = state.historySorted.findIndex(item => item.idx === state.historyPlayIdx);
+      const nextPos = (cur < 0 ? 0 : cur + 1) % state.historySorted.length;
+      showHistoryFrame(state.historySorted[nextPos].idx);
     }, 200);  // 每200ms播放1帧
   }
 }
