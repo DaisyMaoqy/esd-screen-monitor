@@ -7,6 +7,7 @@ contextBridge.exposeInMainWorld('screenApi', {
   // 配置
   getConfig: () => ipcRenderer.invoke('get-config'),
   setConfig: (cfg) => ipcRenderer.send('set-config', cfg),
+  testLink: (opts) => ipcRenderer.invoke('test-link', opts),
   
   // 采集控制
   startCollect: () => ipcRenderer.send('collect-start'),

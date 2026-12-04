@@ -166,9 +166,38 @@ export function renderConfigLinks(links){
       } else if(btn.dataset.action === 'rmSlave'){
         link.slaves.splice(parseInt(btn.dataset.si),1);
       } else if(btn.dataset.action === 'testLink'){
+        // 用界面上当前填写的值探测（未保存也能测）
+        const row = btn.closest('.cfg-link');
+        const field = k => { const el = row && row.querySelector(`[data-lk="${k}"]`); return el ? String(el.value).trim() : ''; };
+        const host = field('host'), port = field('port'), timeout = field('timeout');
+        const mockEl = row && row.querySelector('[data-lk="mock"]');
+        const mock = !!(mockEl && mockEl.checked);
+        const slaveEl = row && row.querySelector('.cfg-slave [data-sk="slave"]');
+        const slave = slaveEl ? slaveEl.value : '';
+        const reset = () => setTimeout(() => { btn.textContent='测试连接'; btn.disabled=false; btn.title=''; }, 2500);
+        if(!host || !port){
+          btn.textContent='请先填IP/端口'; btn.disabled=false; reset(); return;
+        }
+        if(!api.testLink){ btn.textContent='接口未就绪'; btn.disabled=false; reset(); return; }
         btn.textContent='测试中...'; btn.disabled=true;
-        if(api.testLink){ api.testLink(lid).then(r => { btn.textContent=r.ok?'✓ 成功':'✗ 失败'; setTimeout(()=>{ btn.textContent='测试连接'; btn.disabled=false; }, 1500); }).catch(()=>{ btn.textContent='✗ 超时'; setTimeout(()=>{ btn.textContent='测试连接'; btn.disabled=false; }, 1500); }); }
-        else { btn.textContent='仅模拟模式'; setTimeout(()=>{ btn.textContent='测试连接'; btn.disabled=false; }, 1500); }
+        api.testLink({ host, port, timeout, slave, mock }).then(r => {
+          btn.disabled=false;
+          if(r.stage === 'mock'){
+            btn.textContent='模拟模式'; btn.title=r.msg || '';
+          } else if(r.ok && r.stage === 'modbus'){
+            btn.textContent='✓ ' + Number(r.value).toFixed(2) + 'kV';
+            btn.title=`电压 ${Number(r.value).toFixed(3)}kV / ${r.temperature}℃ / ${r.humidity}%`;
+          } else if(r.ok){
+            btn.textContent='✓ 通达'; btn.title=r.msg || '';
+          } else {
+            btn.textContent = r.stage === 'modbus' ? '✗ 读数失败' : '✗ 连接失败';
+            btn.title = r.msg || '';
+          }
+          reset();
+        }).catch(err => {
+          btn.disabled=false; btn.textContent='✗ 超时'; btn.title=String(err||'');
+          reset();
+        });
         return;
       }
       renderConfigLinks(state.cfgCurrent.links);

@@ -55,6 +55,7 @@ class ModbusTcpLink extends EventEmitter {
     this.socket = null;
     this.failCounts = new Map();   // deviceId -> 连续读取失败次数
     this._allOffline = false;      // 链路断开时是否已广播过离线（避免重复）
+    this._stopped = false;         // stop() 后禁止重连/继续轮询
     this.connected = false;
     this.pollIdx = 0;
     this.timer = null;
@@ -70,6 +71,7 @@ class ModbusTcpLink extends EventEmitter {
   }
   
   start() {
+    this._stopped = false;
     this._connect();
     // 定期打印状态
     this._statusCheckTimer = setInterval(() => {
@@ -82,6 +84,7 @@ class ModbusTcpLink extends EventEmitter {
   }
   
   stop() {
+    this._stopped = true;
     if (this.timer) { clearTimeout(this.timer); this.timer = null; }
     if (this.reconnectTimer) { clearTimeout(this.reconnectTimer); this.reconnectTimer = null; }
     if (this._statusCheckTimer) { clearInterval(this._statusCheckTimer); this._statusCheckTimer = null; }
@@ -143,7 +146,7 @@ class ModbusTcpLink extends EventEmitter {
   }
   
   _reconnect() {
-    if (this.reconnectTimer) return;
+    if (this._stopped || this.reconnectTimer) return;
     this.connected = false;
     this.emit('status', { linkId: this.linkId, connected: false, msg: '重连中...' });
     this.reconnectTimer = setTimeout(() => {
@@ -154,7 +157,7 @@ class ModbusTcpLink extends EventEmitter {
   }
   
   _scheduleNext() {
-    if (!this.connected) return;
+    if (this._stopped || !this.connected) return;
     this.timer = setTimeout(() => this._pollNext(), this.interval);
   }
   
@@ -336,11 +339,13 @@ class MockLink extends EventEmitter {
     
     this.timer = null;
     this.running = false;
+    this.connected = false;
     this.trend = new Map();
   }
   
   start() {
     this.running = true;
+    this.connected = true;   // 模拟模式下链路视为在线，保证链路弹窗/状态灯正常显示
     this.emit('status', { linkId: this.linkId, connected: true, msg: '模拟模式' });
     
     this.slaves.forEach(s => {
@@ -357,6 +362,7 @@ class MockLink extends EventEmitter {
   
   stop() {
     this.running = false;
+    this.connected = false;
     if (this.timer) { clearTimeout(this.timer); this.timer = null; }
   }
   

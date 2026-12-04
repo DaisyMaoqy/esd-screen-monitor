@@ -89,7 +89,19 @@ export function renderLinkModal(links){
 
 export function openLinkModal(){
   $('linkModal').classList.add('show');
-  renderLinkModal(state.lastLinks);
+  let links = state.lastLinks;
+  // 尚未开始采集（没有实时快照）时，用配置生成占位链路，保证能看到已配置的链路结构
+  if(!links || !links.length){
+    const cfgLinks = (window.currentConfig && window.currentConfig.links) || [];
+    links = cfgLinks.map(l => ({
+      linkId: l.linkId, host: l.host, port: l.port, mock: !!l.mock,
+      connected: false, lastDataTs: null, lastError: '',
+      slaves: (l.slaves || []).map(s => ({
+        slave: s.slave, label: s.label || s.deviceId, deviceId: s.deviceId, ok: false
+      }))
+    }));
+  }
+  renderLinkModal(links);
 }
 
 export function closeLinkModal(){ $('linkModal').classList.remove('show'); }

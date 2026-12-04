@@ -13,6 +13,7 @@
 const { app, BrowserWindow, ipcMain, screen, Menu, Tray } = require('electron');
 const path = require('path');
 const fs = require('fs');
+const net = require('net');
 const { ModbusTcpLink, MockLink } = require('./src/modbus-link');
 const { gradeByVoltage, normalizeLevels, THRESHOLDS, LEVEL_NAMES, LEVEL_COLORS } = require('./src/esd-rules');
 const db = require('./src/database');
@@ -624,6 +625,54 @@ function quitApp() {
 
 // ---------- IPC 路由 ----------
 ipcMain.handle('get-config', () => config);
+
+// 测试连接：直接用界面上当前填写的值探测，无需先保存配置
+//   stage=tcp    → 只验证 IP:端口 是否可达
+//   stage=modbus → 再用首从站真实读一次 1000~1008，返回电压/温湿度
+ipcMain.handle('test-link', (e, opts) => {
+  const host = String((opts && opts.host) || '').trim();
+  const port = parseInt(opts && opts.port, 10);
+  const timeout = Math.max(500, Math.min(5000, parseInt(opts && opts.timeout, 10) || 3000));
+  const slave = parseInt(opts && opts.slave, 10);
+  if (!host || !(port > 0 && port <= 65535)) return { ok: false, stage: 'tcp', msg: 'IP 或端口无效' };
+  if (opts && opts.mock) return { ok: true, stage: 'mock', msg: '模拟模式，不连接硬件' };
+
+  return new Promise(resolve => {
+    const sock = net.createConnection({ host, port });
+    let done = false;
+    const finish = r => {
+      if (done) return;
+      done = true;
+      try { sock.destroy(); } catch (err) {}
+      resolve(r);
+    };
+    sock.setTimeout(timeout);
+    sock.once('connect', () => {
+      // 没有有效从站地址时，TCP 通了就算成功
+      if (!(slave >= 1 && slave <= 247)) {
+        finish({ ok: true, stage: 'tcp', msg: `TCP 可达 ${host}:${port}` });
+        return;
+      }
+      sock.destroy();
+      // 复用真实链路类，读一次首从站寄存器
+      const link = new ModbusTcpLink({
+        linkId: '__test__', host, port, interval: 50, timeout, retries: 0,
+        slaves: [{ slave, deviceId: '__test__', label: '测试点位' }]
+      });
+      const fail = msg => { clearTimeout(guard); link.stop(); finish({ ok: false, stage: 'modbus', msg }); };
+      const guard = setTimeout(() => fail('Modbus 读取超时'), timeout + 2000);
+      link.once('data', d => {
+        clearTimeout(guard); link.stop();
+        finish({ ok: true, stage: 'modbus', value: d.value, temperature: d.temperature, humidity: d.humidity, raw: d.raw });
+      });
+      link.on('notice', n => fail((n && n.msg) || 'Modbus 读取失败'));
+      link.once('error', err => fail('连接异常: ' + ((err && err.message) || err)));
+      link.start();
+    });
+    sock.once('timeout', () => finish({ ok: false, stage: 'tcp', msg: 'TCP 连接超时' }));
+    sock.once('error', err => finish({ ok: false, stage: 'tcp', msg: 'TCP 连接失败: ' + (err.message || err) }));
+  });
+});
 ipcMain.handle('get-storage-info', () => Object.assign({}, db.getStorageInfo(), { configuredDbPath: dbDir() }));
 ipcMain.handle('clear-db', () => db.clearAll());
 ipcMain.handle('open-db-folder', () => {
