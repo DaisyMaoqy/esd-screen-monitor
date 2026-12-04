@@ -1,0 +1,177 @@
+import { state } from '../core/state.js';
+import { $ } from '../core/dom.js';
+import { api } from '../core/api.js';
+import { updateBuzzerBtn } from './buzzer.js';
+
+export function cfgFieldLabel(el){ return el.dataset.field || '该字段'; }
+
+export function showCfgHint(el, msg, persistent){
+  const hint = $('cfgFormHint');
+  hint.textContent = msg;
+  hint.dataset.field = cfgFieldLabel(el);
+  hint.dataset.persistent = persistent ? '1' : '0';
+  clearTimeout(state.cfgHintTimer);
+  if(!persistent){
+    state.cfgHintTimer = setTimeout(() => {
+      el.classList.remove('cfg-warn');
+      if(hint.dataset.field === cfgFieldLabel(el) && hint.dataset.persistent === '0') hint.textContent = '';
+    }, 2600);
+  }
+}
+
+export function clearCfgInvalid(el){
+  el.classList.remove('cfg-invalid');
+  const hint = $('cfgFormHint');
+  if(hint && hint.dataset.field === cfgFieldLabel(el) && hint.dataset.persistent === '1') hint.textContent = '';
+}
+
+export function cfgValidationMessage(el){
+  if(el.disabled) return '';
+  const name = cfgFieldLabel(el), value = el.value.trim();
+  if(el.dataset.required === 'true' && !value) return name + '不能为空';
+  if(!value) return '';
+  const maxLen = parseInt(el.getAttribute('maxlength'), 10);
+  if(maxLen > 0 && Array.from(value).length > maxLen) return `${name}最长${maxLen}个字符`;
+  const digits = parseInt(el.dataset.digits, 10);
+  if(digits > 0 && !/^\d+$/.test(value)) return name + '只能输入整数数字';
+  if(el.type === 'number' && value){
+    const n = Number(value);
+    if(!Number.isFinite(n)) return name + '不是有效数字';
+    if(el.min !== '' && n < Number(el.min)) return `${name}不能小于${el.min}`;
+    if(el.max !== '' && n > Number(el.max)) return `${name}不能大于${el.max}`;
+  }
+  return '';
+}
+
+export function validateCfgField(el, notify){
+  const msg = cfgValidationMessage(el);
+  if(msg){
+    el.classList.add('cfg-invalid');
+    if(notify) showCfgHint(el, msg, true);
+    return false;
+  }
+  clearCfgInvalid(el);
+  return true;
+}
+
+export function warnCfgInput(el, msg){
+  el.classList.add('cfg-warn');
+  showCfgHint(el, msg, false);
+}
+
+export function validateConfigForm(){
+  const fields = Array.from(document.querySelectorAll('#configModal input[data-field]:not(:disabled)'));
+  for(const el of fields){
+    if(!validateCfgField(el, true)){
+      el.focus();
+      alert('请检查配置：' + cfgValidationMessage(el));
+      return false;
+    }
+  }
+  const groups = [{name:'全局默认',t1:$('cfgT1'),t2:$('cfgT2'),t3:$('cfgT3')}];
+  document.querySelectorAll('#cfgLinkList .cfg-slave').forEach((row,i) => {
+    if(row.querySelector('.indChk') && row.querySelector('.indChk').checked){
+      groups.push({name:`第${i+1}行独立`,t1:row.querySelector('[data-lv="t1"]'),t2:row.querySelector('[data-lv="t2"]'),t3:row.querySelector('[data-lv="t3"]')});
+    }
+  });
+  for(const g of groups){
+    if(!(Number(g.t1.value) < Number(g.t2.value) && Number(g.t2.value) < Number(g.t3.value))){
+      const msg = g.name + '报警阈值必须满足：一级 < 二级 < 三级';
+      showCfgHint(g.t1, msg, true);
+      g.t1.classList.add('cfg-invalid'); g.t2.classList.add('cfg-invalid'); g.t3.classList.add('cfg-invalid');
+      g.t1.focus(); alert(msg); return false;
+    }
+  }
+  return true;
+}
+
+export async function openConfig(){
+  state.cfgCurrent = await api.getConfig();
+  window.currentConfig = state.cfgCurrent;
+  const lv = state.cfgCurrent.globalLevels || {level1:500, level2:1000, level3:2500};
+  $('cfgT1').value = lv.level1;
+  $('cfgT2').value = lv.level2;
+  $('cfgT3').value = lv.level3;
+  const bz = state.cfgCurrent.buzzer || {enabled:true,lv1:true,lv2:true,lv3:true};
+  state.buzzCfg = Object.assign({enabled:true,lv1:true,lv2:true,lv3:true}, bz);
+  $('cfgBuzzEn').checked = state.buzzCfg.enabled;
+  $('cfgBuzzL1').checked = state.buzzCfg.lv1;
+  $('cfgBuzzL2').checked = state.buzzCfg.lv2;
+  $('cfgBuzzL3').checked = state.buzzCfg.lv3;
+  updateBuzzerBtn();
+  renderConfigLinks(state.cfgCurrent.links || []);
+  $('cfgFormHint').textContent = '';
+  document.querySelectorAll('#configModal .cfg-invalid,#configModal .cfg-warn').forEach(el => el.classList.remove('cfg-invalid','cfg-warn'));
+  $('configModal').classList.add('show');
+}
+
+export function closeConfig(){ $('configModal').classList.remove('show'); }
+
+export function renderConfigLinks(links){
+  const list = $('cfgLinkList');
+  if(!links.length){ list.innerHTML = '<div style="color:#7fa8d4;text-align:center;padding:30px">暂无链路，点右上角 ＋ 添加</div>'; return; }
+  const gl = (state.cfgCurrent && state.cfgCurrent.globalLevels) || {level1:500, level2:1000, level3:1500};
+  list.innerHTML = links.map((l) => `
+    <div class="cfg-link" data-id="${l.linkId}" style="border:1px solid rgba(56,189,248,.2);border-radius:8px;padding:12px 16px;background:rgba(8,28,56,.3)">
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+        <span style="color:#22d3ee;font-weight:600">${l.linkId}</span>
+        <label style="color:#a5edff;font-size:12px">IP <input data-lk="host" data-field="${l.linkId} IP地址" data-required="true" maxlength="45" title="IPv4/IPv6地址，最长45个字符" value="${l.host||''}" style="width:110px;padding:3px 6px;background:rgba(0,30,60,.6);border:1px solid rgba(56,189,248,.2);border-radius:3px;color:#a5edff;font-size:12px"></label>
+        <label style="color:#a5edff;font-size:12px">端口 <input type="number" data-lk="port" data-field="${l.linkId} 端口" data-digits="5" data-required="true" title="1～65535，最多5位数字" min="1" max="65535" step="1" value="${l.port||4001}" style="width:68px"></label>
+        <label style="color:#a5edff;font-size:12px">间隔ms <input type="number" data-lk="interval" data-field="${l.linkId} 采集间隔" data-digits="6" data-required="true" title="200～600000ms，最多6位数字" min="200" max="600000" step="1" value="${l.interval||1000}" style="width:68px"></label>
+        <label style="color:#a5edff;font-size:12px">超时ms <input type="number" data-lk="timeout" data-field="${l.linkId} 超时时间" data-digits="5" data-required="true" title="200～60000ms，最多5位数字" min="200" max="60000" step="1" value="${l.timeout||1000}" style="width:68px"></label>
+        <label style="color:#a5edff;font-size:12px"><input type="checkbox" data-lk="mock" ${l.mock?'checked':''}> 模拟模式</label>
+        <button data-action="testLink" data-id="${l.linkId}" style="padding:3px 10px;background:rgba(34,211,238,.12);border:1px solid rgba(34,211,238,.35);border-radius:3px;color:#22d3ee;cursor:pointer;font-size:11px">测试连接</button>
+        <button data-action="rmLink" data-id="${l.linkId}" style="padding:3px 10px;background:rgba(251,113,133,.1);border:1px solid rgba(251,113,133,.3);border-radius:3px;color:#fb7185;cursor:pointer;font-size:11px">删除链路</button>
+      </div>
+      <div style="padding-left:8px;border-left:2px solid rgba(56,189,248,.12)">
+        ${(l.slaves||[]).map((s,si) => `
+        <div class="cfg-slave" data-idx="${si}" style="display:flex;gap:6px;align-items:center;margin-bottom:6px;flex-wrap:wrap">
+          <span style="color:#5f7691;font-size:11px;min-width:36px">从站</span>
+          <input type="number" data-sk="slave" data-field="${l.linkId} 第${si+1}行从站地址" data-digits="3" data-required="true" title="1～247，最多3位数字" min="1" max="247" step="1" value="${s.slave||1}" style="width:50px;padding:3px 6px;background:rgba(0,30,60,.6);border:1px solid rgba(56,189,248,.15);border-radius:3px;color:#a5edff;font-size:12px">
+          <input data-sk="label" data-field="${l.linkId} 第${si+1}行点位名称" data-required="true" maxlength="32" title="最长32个字符" value="${s.label||''}" placeholder="点位名称（≤32字符）" style="flex:1;min-width:80px;padding:3px 6px;background:rgba(0,30,60,.6);border:1px solid rgba(56,189,248,.15);border-radius:3px;color:#a5edff;font-size:12px">
+          <input data-sk="deviceId" data-field="${l.linkId} 第${si+1}行通道ID" data-required="true" maxlength="32" title="最长32个字符" value="${s.deviceId||''}" placeholder="通道ID（≤32字符）" style="width:96px;padding:3px 6px;background:rgba(0,30,60,.6);border:1px solid rgba(56,189,248,.15);border-radius:3px;color:#a5edff;font-size:12px">
+          <label style="color:#a5edff;font-size:11px;display:flex;align-items:center;gap:3px"><input type="checkbox" class="indChk" ${s.levels?'checked':''}> 独立阈值</label>
+          <span class="lvSet" style="${s.levels?'':'display:none'};display:${s.levels?'flex':'none'};align-items:center;gap:3px">
+            <input type="number" data-lv="t1" data-field="${l.linkId} 第${si+1}行一级独立阈值" data-digits="4" data-required="true" ${s.levels?'':'disabled'} title="一级(黄)：1～3000V，最多4位数字" min="1" max="3000" step="1" value="${s.levels?s.levels.level1:gl.level1}" style="width:56px;padding:3px 4px;background:rgba(0,30,60,.6);border:1px solid rgba(251,191,36,.4);border-radius:3px;color:#fbbf24;font-size:12px">
+            <input type="number" data-lv="t2" data-field="${l.linkId} 第${si+1}行二级独立阈值" data-digits="4" data-required="true" ${s.levels?'':'disabled'} title="二级(橙)：1～3000V，最多4位数字" min="1" max="3000" step="1" value="${s.levels?s.levels.level2:gl.level2}" style="width:56px;padding:3px 4px;background:rgba(0,30,60,.6);border:1px solid rgba(251,146,60,.4);border-radius:3px;color:#fb923c;font-size:12px">
+            <input type="number" data-lv="t3" data-field="${l.linkId} 第${si+1}行三级独立阈值" data-digits="4" data-required="true" ${s.levels?'':'disabled'} title="三级(红)：1～3000V，最多4位数字" min="1" max="3000" step="1" value="${s.levels?s.levels.level3:gl.level3}" style="width:56px;padding:3px 4px;background:rgba(0,30,60,.6);border:1px solid rgba(251,113,133,.4);border-radius:3px;color:#fb7185;font-size:12px">
+          </span>
+          <button data-action="rmSlave" data-id="${l.linkId}" data-si="${si}" title="删除此从站通道" style="padding:3px 0;background:rgba(251,113,133,.1);border:1px solid rgba(251,113,133,.35);border-radius:4px;color:#fb7185;cursor:pointer;font-size:11px">删除</button>
+        </div>`).join('')}
+        <button data-action="addSlave" data-id="${l.linkId}" style="padding:4px 12px;background:rgba(56,189,248,.08);border:1px dashed rgba(56,189,248,.25);border-radius:3px;color:#7fa8d4;cursor:pointer;font-size:11px;margin-top:6px">＋ 添加从站通道</button>
+      </div>
+    </div>
+  `).join('');
+
+  // 独立阈值勾选：展开/收起三个阈值输入框
+  list.querySelectorAll('.indChk').forEach(chk => {
+    chk.onchange = () => {
+      const lvSet = chk.closest('.cfg-slave').querySelector('.lvSet');
+      lvSet.style.display = chk.checked ? 'flex' : 'none';
+      lvSet.querySelectorAll('input').forEach(input => { input.disabled = !chk.checked; clearCfgInvalid(input); });
+    };
+  });
+
+  // 绑定按钮
+  list.querySelectorAll('[data-action]').forEach(btn => {
+    btn.onclick = () => {
+      const lid = btn.dataset.id;
+      const link = state.cfgCurrent.links.find(x => x.linkId === lid);
+      if(!link) return;
+      if(btn.dataset.action === 'addSlave'){
+        link.slaves = link.slaves || [];
+        link.slaves.push({slave: link.slaves.length+1, label:'', deviceId:''});
+      } else if(btn.dataset.action === 'rmLink'){
+        state.cfgCurrent.links = state.cfgCurrent.links.filter(x => x.linkId !== lid);
+      } else if(btn.dataset.action === 'rmSlave'){
+        link.slaves.splice(parseInt(btn.dataset.si),1);
+      } else if(btn.dataset.action === 'testLink'){
+        btn.textContent='测试中...'; btn.disabled=true;
+        if(api.testLink){ api.testLink(lid).then(r => { btn.textContent=r.ok?'✓ 成功':'✗ 失败'; setTimeout(()=>{ btn.textContent='测试连接'; btn.disabled=false; }, 1500); }).catch(()=>{ btn.textContent='✗ 超时'; setTimeout(()=>{ btn.textContent='测试连接'; btn.disabled=false; }, 1500); }); }
+        else { btn.textContent='仅模拟模式'; setTimeout(()=>{ btn.textContent='测试连接'; btn.disabled=false; }, 1500); }
+        return;
+      }
+      renderConfigLinks(state.cfgCurrent.links);
+    };
+  });
+}
