@@ -363,7 +363,8 @@ function handleOffline(d) {
   const prev = devices.get(d.deviceId) || {};
   // 置离线时清掉实时值，避免大屏/详情继续显示最后一次成功的旧数据
   devices.set(d.deviceId, Object.assign({}, prev, d, {
-    online: false, value: null, temperature: null, humidity: null, grade: prev.grade || 0
+    online: false, value: null, temperature: null, humidity: null, grade: prev.grade || 0,
+    waiting: false
   }));
   dirty = true;
 }
@@ -410,7 +411,7 @@ function flushRender() {
     stats: {
       total: snapshot.length,
       online: online.length,
-      offline: snapshot.length - online.length,
+      offline: snapshot.filter(d => !d.online && !d.waiting).length,   // 尚未读到过的点位不算离线，避免重启链路时闪出一堆“离线”
       alarm: alarm.length,
       worstLevel: worst,
       worstLabel: worstDev ? worstDev.label : '',
@@ -447,7 +448,17 @@ function startAll(cfg) {
     });
     link.on('data', handleData);
     link.on('offline', handleOffline);
-    link.on('status', () => { dirty = true; });
+    link.on('status', (st) => {
+      dirty = true;
+      // 链路（重新）连上后，该链路点位在首次读回前标记为“等待中”，
+      // 避免离线列表闪现上一轮的离线点位；读到数据后 handleData 会覆盖该标记
+      if (st && st.connected) {
+        const ids = new Set((l.slaves || []).map(s => s.deviceId));
+        for (const [id, state] of devices) {
+          if (ids.has(id)) devices.set(id, Object.assign({}, state, { waiting: true }));
+        }
+      }
+    });
     link.on('error', e => {
       console.error('[Link]', e);
       linkStats.set(l.linkId, Object.assign(linkStats.get(l.linkId) || {}, { lastError: (e && e.message) || String(e) }));
