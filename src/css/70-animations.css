@@ -1,0 +1,5 @@
+
+@keyframes rowIn{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes ticker{from{left:100%}to{left:-100%}}
+@keyframes blink{50%{opacity:.25;box-shadow:none}}

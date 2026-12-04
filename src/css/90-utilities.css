@@ -1,0 +1,6 @@
+
+/* 表格可滚动，滚动条使用上方统一科技青样式 */
+.table-scroll{overflow-y:auto;flex:1;min-height:0}
+
+/* 柱状图/折线图 SVG */
+.big-chart svg{width:100%;height:100%;display:block}

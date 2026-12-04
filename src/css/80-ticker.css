@@ -1,0 +1,20 @@
+
+/* 实时播报跑马灯 */
+.alertbar{height:clamp(20px,2.2vh,26px);flex:0 0 auto;margin:6px clamp(10px,1vw,22px) 0;
+  display:flex;align-items:center;overflow:hidden;
+  border:1px solid rgba(56,189,248,.18);
+  background:linear-gradient(90deg,rgba(11,44,75,.78),rgba(7,28,54,.5));
+  position:relative;z-index:4}
+.alert-label{flex:0 0 clamp(76px,5vw,96px);height:100%;
+  display:flex;align-items:center;justify-content:center;gap:6px;
+  background:rgba(14,90,122,.55);color:#8ee6f8;font-size:clamp(10px,.62vw,12px);letter-spacing:1px;
+  border-right:1px solid rgba(56,189,248,.28)}
+.alert-label .dot{width:7px;height:7px;border-radius:50%;background:#fb7185;box-shadow:0 0 10px #fb7185;animation:blink 1.4s infinite}
+.ticker-window{flex:1;overflow:hidden;position:relative;height:100%}
+.ticker-track{position:absolute;white-space:nowrap;top:50%;transform:translateY(-50%);
+  font-size:clamp(10px,.62vw,12px);color:#9dc4d6;animation:ticker 26s linear infinite}
+.ticker-track span{margin-right:70px}
+.ticker-track em{font-style:normal;font-weight:600}
+.lv-yellow{color:#facc15 !important;text-shadow:0 0 8px rgba(250,204,21,.45) !important}
+.lv-orange{color:#fb923c !important;text-shadow:0 0 8px rgba(251,146,60,.5) !important}
+.lv-red{color:#fb7185 !important;text-shadow:0 0 10px rgba(251,113,133,.65) !important}

@@ -1,0 +1,31 @@
+/* ========== 主区域 ========== */
+.main{
+  flex:1;min-height:0;display:grid;
+  grid-template-columns:minmax(0,20fr) minmax(0,40fr) minmax(0,35fr);
+  gap:var(--gap);position:relative;z-index:2
+}
+.col{display:flex;flex-direction:column;gap:var(--gap);min-height:0}
+
+.panel{
+  position:relative;min-height:0;
+  background:linear-gradient(160deg,rgba(9,36,68,.88),rgba(4,17,38,.9));
+  border:1px solid rgba(45,160,200,.3);
+  box-shadow:inset 0 0 28px rgba(14,116,156,.1),0 8px 24px rgba(0,0,0,.22);
+  overflow:hidden;display:flex;flex-direction:column
+}
+.panel::before,.panel::after{
+  content:"";position:absolute;width:14px;height:14px;pointer-events:none;z-index:3
+}
+.panel::before{left:-1px;top:-1px;border-left:2px solid #22d3ee;border-top:2px solid #22d3ee}
+.panel::after{right:-1px;bottom:-1px;border-right:2px solid #22d3ee;border-bottom:2px solid #22d3ee}
+.panel-head{
+  height:var(--head-h);flex:none;
+  display:flex;align-items:center;justify-content:space-between;
+  padding:0 clamp(8px,.7vw,14px);
+  background:linear-gradient(90deg,rgba(13,82,116,.72),rgba(8,34,66,.28) 70%,transparent);
+  border-bottom:1px solid rgba(56,189,248,.22)
+}
+.panel-title{font-size:clamp(11px,.75vw,14px);font-weight:600;color:#a5edff;letter-spacing:1px}
+.panel-title::before{content:"▸";color:#22d3ee;margin-right:6px}
+.panel-body{flex:1;min-height:0;padding:clamp(4px,.4vw,10px);overflow:auto}
+

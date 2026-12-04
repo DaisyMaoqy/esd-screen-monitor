@@ -1,0 +1,8 @@
+
+/* 历史回放表格 */
+.history-table{width:100%;border-collapse:collapse;font-size:12px;margin-top:12px}
+.history-table th{background:rgba(10,45,76,.7);color:#7dd3fc;padding:6px;text-align:left;font-weight:500;border-bottom:1px solid rgba(56,189,248,.2)}
+.history-table td{padding:5px 6px;border-bottom:1px solid rgba(255,255,255,.05)}
+.history-range-info{font-size:12px;color:#7fa8d4;margin-bottom:10px}
+#tab-history .history-range-info.range-warn{color:#fbbf24;background:rgba(251,191,36,.08);border:1px solid rgba(251,191,36,.3);padding:6px 10px;border-radius:6px}
+#tab-history .history-range-info.range-warn b{color:#fde68a}

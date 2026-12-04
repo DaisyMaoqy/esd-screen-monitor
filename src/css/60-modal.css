@@ -1,0 +1,48 @@
+/* ========== 详情弹窗 ========== */
+.modal-mask{
+  position:fixed;inset:0;background:rgba(2,10,24,.85);
+  display:none;align-items:center;justify-content:center;z-index:100;
+  backdrop-filter:blur(2px)
+}
+.modal-mask.show{display:flex}
+.modal{
+  width:min(1100px,94vw);height:min(780px,92vh);
+  background:linear-gradient(160deg,rgba(9,36,68,.98),rgba(4,17,38,.98));
+  border:1px solid rgba(45,160,200,.4);border-radius:12px;
+  display:flex;flex-direction:column;overflow:hidden;position:relative;
+  box-shadow:0 16px 64px rgba(0,0,0,.7),inset 0 0 40px rgba(14,116,156,.12)
+}
+/* 统一可视滚动条：深色轨道 + 科技青滑块，仅内容溢出时出现 */
+.panel-body,.table-scroll,.modal *{scrollbar-width:thin;scrollbar-color:rgba(34,211,238,.62) rgba(3,18,38,.72);-ms-overflow-style:auto}
+.panel-body::-webkit-scrollbar,.table-scroll::-webkit-scrollbar,.modal *::-webkit-scrollbar{width:7px;height:7px}
+.panel-body::-webkit-scrollbar-track,.table-scroll::-webkit-scrollbar-track,.modal *::-webkit-scrollbar-track{background:rgba(3,18,38,.72);border-radius:6px}
+.panel-body::-webkit-scrollbar-thumb,.table-scroll::-webkit-scrollbar-thumb,.modal *::-webkit-scrollbar-thumb{background:linear-gradient(180deg,rgba(34,211,238,.82),rgba(14,165,233,.5));border:1px solid rgba(165,237,255,.16);border-radius:6px;min-height:30px}
+.panel-body::-webkit-scrollbar-thumb:hover,.table-scroll::-webkit-scrollbar-thumb:hover,.modal *::-webkit-scrollbar-thumb:hover{background:linear-gradient(180deg,#67e8f9,#22d3ee);border-color:rgba(165,237,255,.4)}
+.panel-body::-webkit-scrollbar-button,.table-scroll::-webkit-scrollbar-button,.modal *::-webkit-scrollbar-button{display:none;width:0;height:0}
+.panel-body::-webkit-scrollbar-corner,.table-scroll::-webkit-scrollbar-corner,.modal *::-webkit-scrollbar-corner{background:transparent}
+#detailModal .modal-body{overflow:hidden !important}
+.panel-body{overflow:hidden !important}
+#screen::-webkit-scrollbar{display:none}
+html,body{overflow:hidden !important}
+.modal-head{
+  flex:none;padding:12px 18px;border-bottom:1px solid rgba(56,189,248,.22);
+  display:flex;align-items:center;gap:14px;
+  background:linear-gradient(90deg,rgba(13,82,116,.5),rgba(8,34,66,.2))
+}
+.modal-title{font-size:16px;color:#a5edff;letter-spacing:1px;font-weight:600}
+.modal-sub{font-size:12px;color:#7fa8d4}
+.modal-close{
+  margin-left:auto;background:none;border:none;color:#7fa8d4;font-size:20px;
+  cursor:pointer;padding:4px 8px;line-height:1;border-radius:4px
+}
+.modal-close:hover{background:rgba(255,98,115,.2);color:#ff6273}
+
+/* Tab 切换 */
+.modal-tabs{flex:none;display:flex;gap:2px;padding:0 18px;border-bottom:1px solid rgba(56,189,248,.15);background:rgba(0,0,0,.15)}
+.modal-tab{
+  padding:10px 18px;cursor:pointer;color:#7fa8d4;font-size:13px;
+  border-bottom:2px solid transparent;transition:.15s
+}
+.modal-tab.active{color:#22d3ee;border-bottom-color:#22d3ee}
+
+.modal-body{flex:1;min-height:0;overflow:auto;padding:16px 18px}

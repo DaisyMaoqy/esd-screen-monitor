@@ -1,0 +1,25 @@
+/* ========== 底部表格区 ========== */
+.bottom-row{
+  flex:none;height:clamp(260px,32vh,380px);
+  display:flex;gap:var(--gap);position:relative;z-index:2
+}
+table.grid{width:100%;border-collapse:collapse;font-size:clamp(10px,.6vw,13px);table-layout:fixed}
+table.grid th{
+  background:rgba(10,45,76,.96);color:#7dd3fc;font-weight:500;text-align:left;
+  padding:clamp(3px,.3vw,7px) clamp(4px,.4vw,8px);border-bottom:1px solid rgba(56,189,248,.26);
+  position:sticky;top:0;z-index:2;letter-spacing:.5px
+}
+table.grid td{
+  padding:clamp(3px,.3vw,6px) clamp(4px,.4vw,8px);
+  border-bottom:1px solid rgba(255,255,255,.045);color:#b7d5e3;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer
+}
+table.grid tbody tr:hover td{background:rgba(34,211,238,.08)}
+table.grid tbody tr.new-row td{animation:rowIn .6s ease}
+
+.lv-blue{color:#38bdf8 !important;text-shadow:0 0 6px rgba(56,189,248,.4)}
+.lv-yellow{color:#fbbf24 !important;text-shadow:0 0 6px rgba(250,204,21,.4)}
+.lv-orange{color:#fb923c !important;text-shadow:0 0 6px rgba(251,146,60,.5)}
+.lv-red{color:#fb7185 !important;text-shadow:0 0 8px rgba(251,113,133,.55)}
+.status-pill{display:inline-block;padding:1px 8px;border-radius:10px;font-size:clamp(9px,.55vw,11px);font-weight:600;color:#04121c}
+

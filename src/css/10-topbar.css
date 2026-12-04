@@ -1,0 +1,36 @@
+/* ========== 顶部栏 ========== */
+.topbar{
+  height:clamp(46px,5vh,58px);flex:none;position:relative;z-index:5;
+  display:flex;align-items:center;justify-content:space-between;padding:0 clamp(10px,1vw,22px);
+  border-bottom:1px solid rgba(56,189,248,.3);
+  background:linear-gradient(90deg,rgba(4,20,43,.95),rgba(8,40,72,.92),rgba(4,20,43,.95));
+  box-shadow:0 6px 24px rgba(0,0,0,.35)
+}
+.topbar::after{
+  content:"";position:absolute;left:12%;right:12%;bottom:-1px;height:2px;
+  background:linear-gradient(90deg,transparent,#22d3ee,transparent);box-shadow:0 0 14px #22d3ee
+}
+.brand{
+  position:absolute;left:50%;top:0;transform:translateX(-50%);
+  height:100%;min-width:clamp(380px,42vw,640px);
+  display:flex;align-items:center;justify-content:center;z-index:3
+}
+.brand h1{
+  font-size:clamp(16px,1.2vw,24px);font-weight:700;letter-spacing:clamp(1px,.12vw,3px);
+  color:#f0fdff;text-shadow:0 0 8px rgba(103,232,249,.85),0 0 24px rgba(34,211,238,.45);
+  padding:0 clamp(20px,3vw,50px) 4px;
+  background:linear-gradient(180deg,rgba(14,76,110,.95),rgba(6,34,66,.9));
+  clip-path:polygon(8% 0,92% 0,100% 52%,92% 100%,8% 100%,0 52%)
+}
+.top-right{display:flex;align-items:center;gap:14px;z-index:2}
+.clock{font-size:clamp(12px,.85vw,18px);color:#67e8f9;font-variant-numeric:tabular-nums}
+.btn-ctrl{
+  background:#183049;color:#c8f6ff;border:1px solid #294863;border-radius:6px;
+  padding:clamp(4px,.4vw,8px) clamp(10px,.8vw,16px);font-size:clamp(11px,.7vw,13px);
+  cursor:pointer;transition:.15s;font-family:inherit
+}
+.btn-ctrl:hover{background:#20415f;border-color:#3a6592}
+.btn-ctrl.primary{background:#0a5f7a;border-color:#0f7f9e}
+.btn-ctrl.primary:hover{background:#0d7896}
+.btn-ctrl.running{background:#6a1f2a;border-color:#8f2b3a;color:#ffd7dd}
+

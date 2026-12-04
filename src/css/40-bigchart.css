@@ -1,0 +1,8 @@
+/* ========== 中间大屏图表区 ========== */
+.big-chart{flex:1;position:relative;min-height:0}
+.chart-svg{width:100%;height:100%;display:block}
+.sensor-chips{display:flex;gap:6px;padding:clamp(3px,.3vw,6px) clamp(4px,.4vw,10px);background:rgba(0,0,0,.15);flex-wrap:wrap}
+.sensor-chip{font-size:clamp(9px,.55vw,11px);color:#88b1c4;padding:2px 8px;border-radius:2px;background:rgba(9,43,72,.55);border:1px solid rgba(56,189,248,.2)}
+.sensor-chip b{font-weight:700}
+.lv-blue b{color:#38bdf8}.lv-yellow b{color:#fbbf24}.lv-orange b{color:#fb923c}.lv-red b{color:#fb7185}
+
