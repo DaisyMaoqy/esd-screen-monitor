@@ -40,7 +40,7 @@
           ]
         }
       ],
-      "artifactName": "esd-screen-monitor-${version}-${ext}"
+      "artifactName": "esd-screen-monitor-${version}.${ext}"
     },
     "nsis": {
       "oneClick": false,

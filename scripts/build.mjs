@@ -18,7 +18,7 @@ async function main() {
   const jsCtx = await context({
     ...shared,
     entryPoints: [path.join(root, 'src/js/app.js')],
-    outfile: path.join(root, 'build/app.js'),
+    outfile: path.join(root, 'out/app.js'),
     format: 'iife',
     platform: 'browser',
   });
@@ -27,17 +27,17 @@ async function main() {
   const cssCtx = await context({
     ...shared,
     entryPoints: [path.join(root, 'src/css/app.css')],
-    outfile: path.join(root, 'build/app.css'),
+    outfile: path.join(root, 'out/app.css'),
   });
 
   if (watch) {
     await Promise.all([jsCtx.watch(), cssCtx.watch()]);
-    console.log('[esbuild] 监听中：修改 src/ 后自动重建 → build/');
+    console.log('[esbuild] 监听中：修改 src/ 后自动重建 → out/');
     await new Promise(() => {}); // 保持进程
   } else {
     await Promise.all([jsCtx.rebuild(), cssCtx.rebuild()]);
     await Promise.all([jsCtx.dispose(), cssCtx.dispose()]);
-    console.log('[esbuild] 构建完成 → build/app.js + build/app.css');
+    console.log('[esbuild] 构建完成 → out/app.js + out/app.css');
   }
 }
 
