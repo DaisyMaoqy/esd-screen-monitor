@@ -1,6 +1,6 @@
 # 静电监控大屏监测系统 - 项目记忆
 
-**项目路径**: E:\mqy\静电\esd-screen-monitor\（最终交付位置）
+**项目路径**: E:\mqy\git\esd-screen-monitor\（最终交付位置）
 **创建日期**: 2026-12-02
 **硬件**: 中科飞龙 JDC-W03ZF 本安型防爆静电传感器（Modbus-RTU/TCP）
 
@@ -175,12 +175,12 @@ npm install better-sqlite3
 
 ---
 
-## 七、现有可复用资源（E:\mqy\静电\）
+## 七、现有可复用资源（源码在 E:\mqy\git\，资料在 E:\mqy\静电\）
 
 | 路径 | 用途 |
 |------|------|
-| esd-multimon/ | 多路监测工具源码（node_modules 可复用） |
-| esd-desktop/ | 单路直连版源码 |
+| E:\mqy\git\esd-multimon\ | 多路监测工具源码（node_modules 可复用） |
+| E:\mqy\git\esd-desktop\ | 单路直连版源码 |
 | 静电监控大屏.html | 原始大屏排版参考 |
 | 静电传感器数据格式与页面展示对接指南.html | **寄存器地址权威文档** |
 | 产品图/JDC-W03ZF.png | 传感器外观 |

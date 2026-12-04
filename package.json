@@ -4,8 +4,10 @@
   "description": "静电监控大屏监测工具 - 大屏页面 + 多路静电监测融合",
   "main": "main.js",
   "scripts": {
-    "start": "electron .",
-    "dist": "electron-builder --win"
+    "build": "node scripts/build.mjs",
+    "watch": "node scripts/build.mjs --watch",
+    "start": "npm run build && electron .",
+    "dist": "npm run build && electron-builder --win"
   },
   "author": "中科飞龙",
   "license": "UNLICENSED",
@@ -13,19 +15,31 @@
     "appId": "com.zkfl.esdscreen",
     "productName": "静电监控大屏监测工具",
     "asar": false,
-    "directories": { "output": "dist" },
+    "directories": {
+      "output": "dist"
+    },
     "files": [
       "**/*",
       "!dist/**",
       "!ESD-DB/**",
       "!ESD-CSV/**",
       "!ESD-CONFIG/**",
+      "!src/js/**",
+      "!src/css/**",
+      "!scripts/**",
       "!README.md",
       "!启动.bat"
     ],
     "win": {
       "signAndEditExecutable": false,
-      "target": [{ "target": "nsis", "arch": ["x64"] }],
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
       "artifactName": "esd-screen-monitor-${version}-${ext}"
     },
     "nsis": {
@@ -34,13 +48,15 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "installerLanguages": ["zh_CN"],
+      "installerLanguages": [
+        "zh_CN"
+      ],
       "language": "2052"
     }
   },
   "devDependencies": {
     "electron": "28.3.3",
-    "electron-builder": "^24.13.3"
-  },
-  "dependencies": {}
+    "electron-builder": "^24.13.3",
+    "esbuild": "^0.28.2"
+  }
 }
