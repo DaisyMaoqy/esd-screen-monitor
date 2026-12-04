@@ -6,15 +6,18 @@ import { openDetail } from './detail.js';
 export function renderDataTable(){
   const tb = $('dataTable');
   if(!state.currentDevices.length){ tb.innerHTML = '<tr><td colspan="7" style="text-align:center;color:#7fa8d4;padding:20px">等待数据...</td></tr>'; return; }
+  // 只展示在线点位；离线点位统一在“实时离线点位”面板查看
+  const list = state.currentDevices.filter(d => d.online);
+  if(!list.length){ tb.innerHTML = '<tr><td colspan="7" style="text-align:center;color:#7fa8d4;padding:20px">暂无在线点位</td></tr>'; return; }
   
   // 复用行 DOM
   const rows = tb.children;
-  const needRebuild = rows.length !== state.currentDevices.length || 
-    [...rows].some((tr,i) => tr.dataset.id !== state.currentDevices[i].deviceId);
+  const needRebuild = rows.length !== list.length || 
+    [...rows].some((tr,i) => tr.dataset.id !== list[i].deviceId);
   
   if(needRebuild){
     tb.innerHTML = '';
-    state.currentDevices.forEach(d => {
+    list.forEach(d => {
       const tr = document.createElement('tr');
       tr.dataset.id = d.deviceId;
       tr.innerHTML = `<td class="name"></td><td class="id"></td><td class="val"></td><td class="st"></td><td class="tp"></td><td class="hm"></td><td class="tm"></td>`;
@@ -23,7 +26,7 @@ export function renderDataTable(){
     });
   }
   
-  state.currentDevices.forEach((d,i) => {
+  list.forEach((d,i) => {
     const tr = tb.children[i]; if(!tr) return;
     tr.querySelector('.name').textContent = d.label || d.deviceId;
     tr.querySelector('.id').textContent = d.deviceId;
