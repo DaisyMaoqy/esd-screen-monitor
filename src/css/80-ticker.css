@@ -18,3 +18,6 @@
 .lv-yellow{color:#facc15 !important;text-shadow:0 0 8px rgba(250,204,21,.45) !important}
 .lv-orange{color:#fb923c !important;text-shadow:0 0 8px rgba(251,146,60,.5) !important}
 .lv-red{color:#fb7185 !important;text-shadow:0 0 10px rgba(251,113,133,.65) !important}
+
+/* 实时播报暂时隐藏（放在最后覆盖上面的 display:flex）；结构与数据逻辑保留，后续需要时删除本行即可恢复 */
+.alertbar{display:none}
