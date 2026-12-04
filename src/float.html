@@ -4,9 +4,16 @@
 <meta charset="UTF-8">
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
-html,body{background:transparent;overflow:hidden;font-family:"Microsoft YaHei","Segoe UI",sans-serif}
-.card{width:280px;background:rgba(8,20,36,.95);border:1px solid #1e4668;border-radius:14px;
-      padding:10px 12px;color:#e8f1fb;box-shadow:0 8px 32px rgba(0,0,0,.6);cursor:move;user-select:none;backdrop-filter:blur(8px)}
+html,body{background:transparent !important;background-color:transparent !important;overflow:hidden;font-family:"Microsoft YaHei","Segoe UI",sans-serif}
+/* 玻璃拟态卡片：2px 渐变边框顺着圆角环绕一周；不做 backdrop-filter，避免透明窗口四角出现灰色底 */
+.card{position:relative;width:280px;border:2px solid transparent;border-radius:16px;
+      padding:9px 11px;color:#e8f1fb;cursor:move;user-select:none;
+      background:linear-gradient(160deg,rgba(9,22,38,.97),rgba(6,15,27,.97)) padding-box,
+                 linear-gradient(135deg,#22d3ee 0%,#38bdf8 30%,#60a5fa 55%,#2dd4bf 80%,#22d3ee 100%) border-box;
+      background-size:auto,300% 300%;
+      box-shadow:0 0 14px rgba(34,211,238,.18);
+      animation:borderFlow 9s ease-in-out infinite}
+@keyframes borderFlow{0%{background-position:0 0,0% 50%}50%{background-position:0 0,100% 50%}100%{background-position:0 0,0% 50%}}
 .hd{display:flex;align-items:center;gap:8px;font-size:11px;color:#7fa8d4;margin-bottom:6px}
 .hd .sp{flex:1}
 .hd .x{cursor:pointer;color:#4a6b85;font-size:14px}

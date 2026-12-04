@@ -11,14 +11,16 @@
   <!-- 顶部 -->
   <header class="topbar">
     <div class="brand"><h1>中科飞龙（广州）静电监控大屏监测系统</h1></div>
-    <div class="top-right">
+    <div class="top-left">
       <button class="btn-ctrl" id="linkBtn" title="链路状态">🔗 链路 <span id="linkDot" style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#28d17c;margin-left:4px;vertical-align:middle"></span></button>
       <button class="btn-ctrl" id="storageBtn" title="存储概览">💾 存储</button>
       <button class="btn-ctrl" id="buzzerBtn" title="蜂鸣报警总开关（点击切换）">🔊 蜂鸣</button>
       <button class="btn-ctrl" id="configBtn">⚙ 配置</button>
+    </div>
+    <div class="top-right">
       <button class="btn-ctrl primary" id="startBtn">▶ 开始采集</button>
       <button class="btn-ctrl" id="floatBtn">🎈 悬浮球</button>
-      <span class="clock" id="clock" style="position:absolute;right:clamp(10px,1vw,22px);top:50%;transform:translateY(-50%);z-index:4">--</span>
+      <span class="clock" id="clock">--</span>
     </div>
   </header>
 
