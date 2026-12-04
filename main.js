@@ -1,0 +1,750 @@
+/**
+ * 静电监控大屏监测工具 - Electron 主进程
+ * 
+ * 职责：
+ *   1. 管理多路串口服务器链路（Modbus-TCP）
+ *   2. 数据判级 + SQLite 持久化（支持3年+存储）
+ *   3. 定时聚合统计（分钟/小时/天）
+ *   4. 主窗口（大屏）+ 悬浮球窗口
+ *   5. IPC：前端请求历史数据、配置、启停采集
+ */
+'use strict';
+
+const { app, BrowserWindow, ipcMain, screen, Menu, Tray } = require('electron');
+const path = require('path');
+const fs = require('fs');
+const { ModbusTcpLink, MockLink } = require('./src/modbus-link');
+const { gradeByVoltage, normalizeLevels, THRESHOLDS, LEVEL_NAMES, LEVEL_COLORS } = require('./src/esd-rules');
+const db = require('./src/database');
+
+// 简单崩溃日志（写到项目 logs/）
+const LOG_PATH = path.join(__dirname, 'logs', 'crash.log');
+try { fs.mkdirSync(path.dirname(LOG_PATH), { recursive: true }); } catch(e) {}
+process.on('uncaughtException', (err) => {
+  const msg = `[uncaughtException] ${err && err.stack ? err.stack : err}`;
+  try { fs.appendFileSync(LOG_PATH, `[${new Date().toISOString()}] ${msg}\n`); } catch(e){}
+  console.error(msg);
+});
+process.on('unhandledRejection', (err) => {
+  const msg = `[unhandledRejection] ${err && err.stack ? err.stack : err}`;
+  try { fs.appendFileSync(LOG_PATH, `[${new Date().toISOString()}] ${msg}\n`); } catch(e){}
+  console.error(msg);
+});
+
+let win = null;          // 大屏主窗口
+let floatWin = null;     // 悬浮球窗口
+let tray = null;
+let quitting = false;
+
+const links = new Map();      // linkId -> link 实例
+const devices = new Map();    // deviceId -> 最新状态快照
+const linkStats = new Map();  // linkId -> { lastDataTs, lastError }
+let config = null;
+let collecting = false;
+
+// 数据库批量写入缓冲
+let writeBuffer = [];
+let writeTimer = null;
+const WRITE_INTERVAL = 1000;   // 每秒批量写一次
+const WRITE_BATCH_MAX = 500;  // 最多攒 500 条就强制写
+
+// 渲染推送节流
+let renderTimer = null;
+let dirty = false;
+
+// 悬浮球尺寸
+const FLOAT_W = 280;
+let floatDipH = 200;
+
+// ---------- 路径工具 ----------
+function dataRoot() {
+  return app.isPackaged ? app.getPath('userData') : app.getAppPath();
+}
+function configPath() {
+  return path.join(dataRoot(), 'ESD-CONFIG', 'screen-config.json');
+}
+function defaultDbDir() {
+  return path.join(dataRoot(), 'ESD-DB');
+}
+function dbDir() {
+  // 用户在存储概览中选择的绝对路径；空值使用默认 ESD-DB
+  return config && config.storagePath ? config.storagePath : defaultDbDir();
+}
+function pad(n, len) { return String(n).padStart(len || 2, '0'); }
+
+// ============================================================
+//  默认配置（首次启动用这个）
+//  ⚠️ 接真实硬件时请改这里：
+//     1. mock 改成 false     ← 关闭模拟数据，启用真实设备
+//     2. host 改成串口服务器的 IP   ← 先 ping 通再填
+//     3. slaves 里填每个传感器的从站地址和点位名
+//
+//  完整接入指南见：同目录下 README-硬件接入.md
+//  或看下方 "配置清单" 注释块
+// ============================================================
+const DEFAULT_CONFIG = {
+  // 全局报警阈值（所有传感器共用，可单独覆盖）
+  // 单位：V   量程：±3000V
+  globalLevels: { level1: 500, level2: 1000, level3: 1500 },
+  beep: true,          // 三级报警时蜂鸣提示
+  storagePath: '',     // 自定义数据目录（绝对路径），空值使用默认 ESD-DB
+
+  // ---------- 链路列表 ----------
+  // 每个"串口服务器"算一条 link
+  // 一条 link 下面可以挂多个传感器（RS485 总线）
+  links: [
+    // ========== 链路 1：主车间 ==========
+    {
+      linkId: 'L1',                    // 链路唯一编号（随便写，别重复）
+      host: '192.168.1.174',           // ⚠️ 串口服务器的 IP 地址
+      port: 4001,                      // 串口服务器的 Modbus-TCP 端口（通常是 4001）
+      interval: 1000,                  // 轮询间隔（毫秒），1000 = 每秒一次
+      timeout: 1000,                   // 超时时间，读设备多久没响应就放弃
+      retries: 1,                      // 超时后重试几次
+      mock: true,                      // ⚠️⚠️⚠️ 改成 false 才会连真实设备！
+                                       //    true  = 模拟模式（无硬件也能演示）
+                                       //    false = 真实采集模式
+
+      // ---- 这条链路上挂了哪些传感器 ----
+      // slave  = 传感器的从站地址（传感器拨码开关/配置软件里看）
+      // deviceId = 内部唯一标识（别重复，建议 ESD-01、ESD-02...）
+      // label  = 现场点位名字（显示在大屏上）
+      slaves: [
+        { slave: 1,  deviceId: 'ESD-01', label: 'BY-ESD01' },
+        { slave: 2,  deviceId: 'ESD-02', label: 'BY-ESD02' },
+        { slave: 3,  deviceId: 'ESD-03', label: 'CELL-AITE0300' },
+        { slave: 4,  deviceId: 'ESD-04', label: 'CELL-AITE1500', mockBase: 600,  mockAmp: 250 },
+        { slave: 5,  deviceId: 'ESD-05', label: 'ARRAY-AITE0300' },
+        { slave: 6,  deviceId: 'ESD-06', label: 'ARRAY-AITE1500' },
+        { slave: 7,  deviceId: 'ESD-07', label: 'CF-AITE3000',   mockBase: 1200, mockAmp: 400 },
+        { slave: 8,  deviceId: 'ESD-08', label: 'CF-ESD02' },
+        { slave: 9,  deviceId: 'ESD-09', label: 'PV-ESD01' },
+        { slave: 10, deviceId: 'ESD-10', label: 'PV-ESD02' },
+        { slave: 11, deviceId: 'ESD-11', label: 'DET-ESD01' },
+        { slave: 12, deviceId: 'ESD-12', label: 'DET-ESD02',    mockBase: 700,  mockAmp: 250 }
+      ]
+    },
+
+    // ========== 链路 2：包装车间（可选） ==========
+    // 如果只有一个串口服务器，把这段整个删掉就行
+    {
+      linkId: 'L2',
+      host: '192.168.1.175',
+      port: 4001,
+      interval: 1000, timeout: 1000, retries: 1,
+      mock: true,                      // ⚠️ 同样改成 false
+      slaves: [
+        { slave: 1, deviceId: 'ESD-13', label: 'TEST-ESD01' },
+        { slave: 2, deviceId: 'ESD-14', label: 'TEST-ESD02' },
+        { slave: 3, deviceId: 'ESD-15', label: 'RSC-ESD01',     mockBase: 2600, mockAmp: 500 },
+        { slave: 4, deviceId: 'ESD-16', label: 'RSC-ESD02' },
+        { slave: 5, deviceId: 'ESD-17', label: 'BY-ESD03' },
+        { slave: 6, deviceId: 'ESD-18', label: 'CELL-AITE2000' },
+        { slave: 7, deviceId: 'ESD-19', label: 'ARRAY-AITE2000' },
+        { slave: 8, deviceId: 'ESD-20', label: 'CF-ESD03' },
+        { slave: 9, deviceId: 'ESD-21', label: 'PV-ESD03' },
+        { slave: 10, deviceId: 'ESD-22', label: 'DET-ESD03', mockOffline: true },
+        { slave: 11, deviceId: 'ESD-23', label: 'TEST-ESD03' },
+        { slave: 12, deviceId: 'ESD-24', label: 'RSC-ESD03' }
+      ]
+    }
+  ]
+
+  // ============================================================
+  //  配置清单（照着填）
+  //  ┌──────────┬────────────────────────────┬──────────────────────┐
+  //  │ 要填的   │ 从哪里找                    │ 示例                 │
+  //  ├──────────┼────────────────────────────┼──────────────────────┤
+  //  │ host IP  │ 1. ping 通的那个地址        │ 192.168.1.174        │
+  //  │          │ 2. 串口服务器说明书         │                      │
+  //  │          │ 3. MEMS采集软件连接参数     │                      │
+  //  ├──────────┼────────────────────────────┼──────────────────────┤
+  //  │ port     │ 串口服务器默认值，一般 4001  │ 4001                 │
+  //  ├──────────┼────────────────────────────┼──────────────────────┤
+  //  │ slave    │ 传感器本体拨码开关/        │ 1 / 2 / 3 ...        │
+  //  │ 从站地址 │ MEMS软件里看设备列表       │ （范围 1-247）       │
+  //  ├──────────┼────────────────────────────┼──────────────────────┤
+  //  │ label    │ 客户给的点位名称清单 /     │ CELL-AITE0300        │
+  //  │ 点位名称 │ 现场标识牌                 │ （显示在大屏上）      │
+  //  ├──────────┼────────────────────────────┼──────────────────────┤
+  //  │ mock     │ true  = 演示模式（推荐先   │ false  ← 接硬件时改  │
+  //  │ 模拟开关 │          开这个调试界面）   │                      │
+  //  └──────────┴────────────────────────────┴──────────────────────┘
+  //
+  //  接不上时的排查清单（按顺序查）：
+  //  1. 电脑网线插好了吗？能 ping 通 host IP 吗？
+  //  2. mock 有没有改成 false？（大概率是这个忘了改）
+  //  3. MEMS 采集软件能不能连上同一个 IP:端口？
+  //  4. 从站地址对不对？传感器拨码开关再确认一下
+  //  5. 电源接了吗？传感器底部的 9V 灯亮不亮？
+  //  6. RS485 的 A/B 线接反了吗？（换一下试试）
+  //  7. 还是不行 → 用 MEMS 软件确认每个从站的地址，填到这里
+  // ============================================================
+};
+
+function allSlaves(cfg) {
+  const out = [];
+  for (const l of (cfg.links || [])) {
+    for (const s of (l.slaves || [])) {
+      out.push({
+        deviceId: s.deviceId, label: s.label || s.deviceId,
+        linkId: l.linkId, host: l.host, port: l.port, slave: s.slave,
+        levels: s.levels || null
+      });
+    }
+  }
+  return out;
+}
+
+function normalizeConfig(raw) {
+  const src = raw && typeof raw === 'object' ? raw : {};
+  const cfg = {
+    globalLevels: normalizeLevels(src.globalLevels, THRESHOLDS),
+    beep: typeof src.beep === 'boolean' ? src.beep : true,
+    storagePath: typeof src.storagePath === 'string' && path.isAbsolute(src.storagePath.trim())
+      ? path.normalize(src.storagePath.trim()) : '',
+    links: []
+  };
+  const linksIn = Array.isArray(src.links) && src.links.length ? src.links : DEFAULT_CONFIG.links;
+  const seen = new Set();
+  
+  linksIn.forEach((l, li) => {
+    const linkId = String(l.linkId || ('L' + (li + 1)));
+    const slaves = Array.isArray(l.slaves) ? l.slaves : [];
+    const cleanSlaves = [];
+    slaves.forEach((s, si) => {
+      let slaveId = parseInt(s.slave, 10);
+      if (!Number.isFinite(slaveId) || slaveId < 1 || slaveId > 247) slaveId = si + 1;
+      let deviceId = String(s.deviceId || `${linkId}-${slaveId}`);
+      if (seen.has(deviceId)) deviceId = deviceId + '_' + Date.now().toString(36) + si;
+      seen.add(deviceId);
+      
+      const item = { slave: slaveId, deviceId, label: String(s.label || deviceId) };
+      if (s.levels && typeof s.levels === 'object') item.levels = normalizeLevels(s.levels, cfg.globalLevels);
+      cleanSlaves.push(item);
+    });
+    cfg.links.push({
+      linkId, host: String(l.host || '127.0.0.1'),
+      port: Math.min(65535, Math.max(1, parseInt(l.port, 10) || 4001)),
+      interval: Math.max(200, parseInt(l.interval, 10) || 1000),
+      timeout: Math.max(200, parseInt(l.timeout, 10) || 1000),
+      retries: Math.max(0, parseInt(l.retries, 10) || 1),
+      mock: !!l.mock,
+      slaves: cleanSlaves
+    });
+  });
+  return cfg;
+}
+
+function loadConfig() {
+  try {
+    if (fs.existsSync(configPath())) {
+      return normalizeConfig(JSON.parse(fs.readFileSync(configPath(), 'utf8')));
+    }
+  } catch (e) { console.warn('[Config] 读取失败，使用默认:', e.message); }
+  return normalizeConfig(DEFAULT_CONFIG);
+}
+
+function saveConfig() {
+  try {
+    fs.mkdirSync(path.dirname(configPath()), { recursive: true });
+    fs.writeFileSync(configPath(), JSON.stringify(config, null, 2), 'utf8');
+    return true;
+  } catch (e) {
+    sendToWindow('app-error', '保存配置失败：' + e.message);
+    return false;
+  }
+}
+
+function levelsFor(deviceId) {
+  for (const l of config.links) {
+    for (const s of l.slaves) {
+      if (s.deviceId === deviceId && s.levels) return s.levels;
+    }
+  }
+  return config.globalLevels;
+}
+
+// ---------- 数据处理 ----------
+function handleData(d) {
+  const lv = levelsFor(d.deviceId);
+  const g = gradeByVoltage((d.value || 0) * 1000, lv);  // d.value 为 kV，阈值为 V，统一换算成 V 再判级
+  linkStats.set(d.linkId, Object.assign(linkStats.get(d.linkId) || {}, { lastDataTs: Date.now() }));
+  const prev = devices.get(d.deviceId);
+  
+  const snap = Object.assign({}, d, {
+    grade: g.level, gradeName: g.levelName, color: g.color, levels: lv,
+    gradeChanged: !prev || g.level !== prev.grade,
+    prevLevel: prev ? prev.grade : 0,
+    ts: Date.now()
+  });
+  devices.set(d.deviceId, snap);
+  
+  // 加入写缓冲
+  writeBuffer.push({
+    device_id: d.deviceId,
+    timestamp: snap.ts,
+    date_str: formatDate(new Date(snap.ts)),
+    value: Math.round((d.value || 0) * 1000) / 1000,  // kV 存储（原始格式）
+    raw: d.raw,
+    temperature: d.temperature,
+    humidity: d.humidity,
+    grade: g.level,
+    link_id: d.linkId,
+    slave: d.slave,
+    level1: lv.level1,
+    level2: lv.level2,
+    level3: lv.level3
+  });
+  
+  // 更新聚合（实时）
+  try {
+    db.updateAggregates(d.deviceId, snap.ts, snap.value, g.level);
+  } catch (e) {}
+  
+  // 更新设备元数据
+  try {
+    db.upsertDeviceMeta({
+      device_id: d.deviceId,
+      label: d.label,
+      link_id: d.linkId,
+      slave: d.slave,
+      level1: lv.level1, level2: lv.level2, level3: lv.level3
+    });
+  } catch (e) {}
+  
+  dirty = true;
+}
+
+function formatDate(d) {
+  return `${d.getFullYear()}/${pad(d.getMonth()+1)}/${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+}
+
+// 批量写缓冲 → SQLite
+function flushBuffer(force) {
+  if (!writeBuffer.length) return;
+  if (!force && writeBuffer.length < WRITE_BATCH_MAX) return;
+  
+  const batch = writeBuffer.splice(0, writeBuffer.length);
+  try {
+    db.insertRaw(batch);
+  } catch (e) {
+    console.error('[DB] 写入失败:', e.message);
+  }
+}
+
+function handleOffline(d) {
+  const prev = devices.get(d.deviceId) || {};
+  devices.set(d.deviceId, Object.assign({}, prev, d, { online: false, grade: prev.grade || 0 }));
+  dirty = true;
+}
+
+// ---------- 渲染推送 ----------
+function flushRender() {
+  if (!dirty) return;
+  dirty = false;
+  
+  // 构造快照
+  const snapshot = allSlaves(config).map(meta => {
+    const st = devices.get(meta.deviceId);
+    return st || {
+      deviceId: meta.deviceId, label: meta.label,
+      linkId: meta.linkId, host: meta.host, port: meta.port, slave: meta.slave,
+      value: null, temperature: null, humidity: null, raw: null,
+      grade: 0, gradeName: '', color: '#3a4a5a', online: false, waiting: true
+    };
+  });
+  
+  const linkList = config.links.map(l => {
+    const link = links.get(l.linkId);
+    const lst = linkStats.get(l.linkId) || {};
+    return { linkId: l.linkId, host: l.host, port: l.port, mock: l.mock,
+             connected: link ? link.connected : false,
+             lastDataTs: lst.lastDataTs || null,
+             lastError: lst.lastError || '',
+             slaves: l.slaves.map(s => {
+               const st = devices.get(s.deviceId);
+               return { slave: s.slave, label: s.label || s.deviceId, deviceId: s.deviceId,
+                        ok: !!(st && st.online) };
+             }) };
+  });
+  
+  // 统计
+  const online = snapshot.filter(d => d.online);
+  const alarm = online.filter(d => d.grade >= 1);
+  let worst = 0, worstDev = null;
+  online.forEach(d => { if (d.grade > worst) { worst = d.grade; worstDev = d; } });
+  
+  const pushData = {
+    devices: snapshot,
+    links: linkList,
+    stats: {
+      total: snapshot.length,
+      online: online.length,
+      offline: snapshot.length - online.length,
+      alarm: alarm.length,
+      worstLevel: worst,
+      worstLabel: worstDev ? worstDev.label : '',
+      worstValue: worstDev ? worstDev.value : null,
+      pendingAlarm: alarm.filter(d => d.grade >= 3).length
+    },
+    ts: Date.now()
+  };
+  
+  sendToWindow('screen-data', pushData);
+  pushFloat(pushData);
+  
+  // 复位升级标志
+  for (const [, st] of devices) if (st.gradeChanged) st.gradeChanged = false;
+}
+
+// ---------- 采集启停 ----------
+function startAll(cfg) {
+  stopAll();
+  config = cfg || config;
+  devices.clear();
+  writeBuffer = [];
+  collecting = true;
+  
+  saveConfig();
+  sendToWindow('collect-state', { collecting: true });
+  
+  for (const l of config.links) {
+    const LinkCls = l.mock ? MockLink : ModbusTcpLink;
+    const link = new LinkCls({
+      linkId: l.linkId, host: l.host, port: l.port,
+      slaves: l.slaves.map(s => ({ slave: s.slave, deviceId: s.deviceId, label: s.label, mockBase: s.mockBase, mockAmp: s.mockAmp, mockOffline: s.mockOffline })),
+      interval: l.interval, timeout: l.timeout, retries: l.retries
+    });
+    link.on('data', handleData);
+    link.on('offline', handleOffline);
+    link.on('status', () => { dirty = true; });
+    link.on('error', e => {
+      console.error('[Link]', e);
+      linkStats.set(l.linkId, Object.assign(linkStats.get(l.linkId) || {}, { lastError: (e && e.message) || String(e) }));
+    });
+    link.on('notice', n => console.warn('[Link]', n));
+    link.start();
+    links.set(l.linkId, link);
+  }
+  
+  if (renderTimer) clearInterval(renderTimer);
+  renderTimer = setInterval(flushRender, 500);
+  if (writeTimer) clearInterval(writeTimer);
+  writeTimer = setInterval(() => flushBuffer(false), WRITE_INTERVAL);
+  
+  flushRender();
+}
+
+function stopAll() {
+  collecting = false;
+  for (const [, link] of links) { try { link.stop(); } catch (e) {} }
+  links.clear();
+  
+  if (renderTimer) { clearInterval(renderTimer); renderTimer = null; }
+  if (writeTimer) { clearInterval(writeTimer); writeTimer = null; }
+  
+  flushBuffer(true);
+  
+  sendToWindow('collect-state', { collecting: false });
+}
+
+// ---------- 窗口管理 ----------
+function sendToWindow(channel, payload) {
+  if (win && !win.isDestroyed()) win.webContents.send(channel, payload);
+}
+
+function createMainWindow() {
+  const scale = screen.getPrimaryDisplay().scaleFactor || 1;
+  win = new BrowserWindow({
+    width: Math.round(1920 / scale),
+    height: Math.round(1080 / scale),
+    minWidth: 1200, minHeight: 700,
+    title: '静电监控大屏监测系统',
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true, nodeIntegration: false, sandbox: false
+    }
+  });
+  
+  win.removeMenu();
+  win.loadFile(path.join(__dirname, 'src', 'screen.html'));
+  win.on('closed', () => { win = null; });
+  win.on('close', e => { if (!quitting) { e.preventDefault(); win.hide(); } });
+
+  // F12 / Ctrl+Shift+I 开关 DevTools（独立窗口，不挤占大屏）
+  win.webContents.on('before-input-event', (event, input) => {
+    if (input.type !== 'keyDown') return;
+    if (input.key === 'F12' || (input.control && input.shift && input.key.toLowerCase() === 'i')) {
+      if (win.webContents.isDevToolsOpened()) win.webContents.closeDevTools();
+      else win.webContents.openDevTools({ mode: 'detach' });
+      event.preventDefault();
+    }
+  });
+
+  // 页面内脚本错误打到主进程控制台（便于排查白屏/不绘图）
+  win.webContents.on('console-message', (e, level, message, line, sourceId) => {
+    if (level >= 2) console.warn('[Renderer]', message, `(${sourceId}:${line})`);
+  });
+}
+
+function showMainWindow() {
+  if (!win || win.isDestroyed()) createMainWindow();
+  else { if (win.isMinimized()) win.restore(); win.show(); win.focus(); }
+}
+
+// ---------- 悬浮球 ----------
+function createFloatWin() {
+  if (floatWin && !floatWin.isDestroyed()) { floatWin.show(); return; }
+  
+  const display = screen.getPrimaryDisplay();
+  const scale = display.scaleFactor || 1;
+  const dipW = Math.round(FLOAT_W / scale);
+  const dipH = Math.round(floatDipH / scale);
+  floatDipH = dipH;
+  
+  const area = display.workArea;
+  const margin = Math.round(24 / scale);
+  
+  floatWin = new BrowserWindow({
+    x: area.x + area.width - dipW - margin,
+    y: area.y + area.height - dipH - margin,
+    width: dipW, height: dipH,
+    frame: false, transparent: true, alwaysOnTop: true,
+    resizable: false, skipTaskbar: true, hasShadow: false,
+    webPreferences: {
+      preload: path.join(__dirname, 'src', 'float-preload.js'),
+      contextIsolation: true, nodeIntegration: false, sandbox: false
+    }
+  });
+  
+  floatWin.setAlwaysOnTop(true, 'screen-saver');
+  floatWin.loadFile(path.join(__dirname, 'src', 'float.html'));
+  floatWin.webContents.setZoomFactor(1 / scale);
+  floatWin.setIgnoreMouseEvents(true, { forward: true });
+  
+  floatWin.webContents.on('did-finish-load', () => {
+    if (floatWin && !floatWin.isDestroyed()) {
+      floatWin.webContents.send('float-config', {
+        globalLevels: config.globalLevels,
+        beep: config.beep,
+        levels: LEVEL_COLORS,
+        names: LEVEL_NAMES
+      });
+    }
+  });
+  
+  floatWin.on('closed', () => {
+    floatWin = null;
+    if (!quitting && (!win || win.isDestroyed() || !win.isVisible())) quitApp();
+  });
+}
+
+function pushFloat(data) {
+  if (!floatWin || floatWin.isDestroyed()) return;
+  floatWin.webContents.send('float-data', data);
+}
+
+// 悬浮球拖拽
+let floatDrag = null;
+ipcMain.on('float-drag-start', () => {
+  if (!floatWin || floatWin.isDestroyed()) return;
+  const [x, y] = floatWin.getPosition();
+  const p = screen.getCursorScreenPoint();
+  floatDrag = { x, y, cx: p.x, cy: p.y };
+});
+ipcMain.on('float-drag-tick', () => {
+  if (!floatWin || floatWin.isDestroyed() || !floatDrag) return;
+  const p = screen.getCursorScreenPoint();
+  const [x, y] = floatWin.getPosition();
+  floatWin.setPosition(floatDrag.x + (p.x - floatDrag.cx), floatDrag.y + (p.y - floatDrag.cy));
+});
+ipcMain.on('float-drag-end', () => { floatDrag = null; });
+ipcMain.on('float-ignore', (e, ignore) => {
+  if (floatWin && !floatWin.isDestroyed()) floatWin.setIgnoreMouseEvents(!!ignore, { forward: true });
+});
+ipcMain.on('float-close', () => {
+  if (!win || win.isDestroyed() || !win.isVisible()) quitApp();
+  else if (floatWin && !floatWin.isDestroyed()) floatWin.hide();
+});
+ipcMain.on('float-resize', (e, cssH) => {
+  if (!floatWin || !floatWin.isDestroyed()) return;
+  const scale = screen.getPrimaryDisplay().scaleFactor || 1;
+  const h = Math.max(80, Math.min(500, Math.round(Number(cssH) || 0)));
+  const dipH = Math.max(80, Math.round(h / scale));
+  const b = floatWin.getBounds();
+  floatDipH = dipH;
+  floatWin.setBounds({ x: b.x, y: Math.round(b.y + b.height - dipH), width: b.width, height: dipH });
+});
+ipcMain.on('float-open-main', showMainWindow);
+ipcMain.on('float-context-menu', () => {
+  if (!floatWin || floatWin.isDestroyed()) return;
+  Menu.buildFromTemplate([
+    { label: '显示主界面', click: showMainWindow },
+    { type: 'separator' },
+    { label: '关闭悬浮球', click: () => { if(floatWin && !floatWin.isDestroyed()) floatWin.hide(); } },
+    { type: 'separator' },
+    { label: '退出程序', click: quitApp }
+  ]).popup({ window: floatWin });
+});
+
+// ---------- 托盘 ----------
+function createTray() {
+  if (tray) return;
+  app.getFileIcon(process.execPath, { size: 'small' }).then(icon => {
+    if (quitting) return;
+    tray = new Tray(icon);
+    tray.setToolTip('静电监控大屏监测系统');
+    tray.setContextMenu(Menu.buildFromTemplate([
+      { label: '显示主界面', click: showMainWindow },
+      { type: 'separator' },
+      { label: '悬浮球', click: () => { if (floatWin && !floatWin.isDestroyed()) floatWin.show(); else createFloatWin(); } },
+      { type: 'separator' },
+      { label: '退出程序', click: quitApp }
+    ]));
+    tray.on('click', showMainWindow);
+  }).catch(() => {});
+}
+
+// ---------- 退出 ----------
+function quitApp() {
+  if (quitting) return;
+  quitting = true;
+  stopAll();
+  flushBuffer(true);
+  db.close();
+  if (tray) { tray.destroy(); tray = null; }
+  if (floatWin && !floatWin.isDestroyed()) floatWin.close();
+  if (win && !win.isDestroyed()) win.close();
+  app.quit();
+}
+
+// ---------- IPC 路由 ----------
+ipcMain.handle('get-config', () => config);
+ipcMain.handle('get-storage-info', () => Object.assign({}, db.getStorageInfo(), { configuredDbPath: dbDir() }));
+ipcMain.handle('clear-db', () => db.clearAll());
+ipcMain.handle('open-db-folder', () => {
+  // 修改路径后、重启前，仍打开当前数据库正在使用的目录
+  const info = db.getStorageInfo();
+  const dir = info.dbPath || dbDir();
+  try { fs.mkdirSync(dir, { recursive: true }); } catch (e) {}
+  require('electron').shell.openPath(dir);
+});
+ipcMain.handle('choose-db-folder', async () => {
+  const result = await require('electron').dialog.showOpenDialog(win, {
+    title: '选择静电数据存储目录',
+    defaultPath: dbDir(),
+    buttonLabel: '选择此目录',
+    properties: ['openDirectory', 'createDirectory']
+  });
+  if (result.canceled || !result.filePaths.length) return { ok: false, canceled: true };
+  const dir = path.normalize(result.filePaths[0]);
+  try {
+    fs.mkdirSync(dir, { recursive: true });
+    fs.accessSync(dir, fs.constants.W_OK);
+  } catch (e) {
+    return { ok: false, msg: '目录不可写：' + e.message };
+  }
+  const previous = config.storagePath || '';
+  config.storagePath = dir;
+  if (!saveConfig()) {
+    config.storagePath = previous;
+    return { ok: false, msg: '配置保存失败' };
+  }
+  sendToWindow('config', config);
+  return { ok: true, path: dir, restartRequired: true };
+});
+ipcMain.handle('list-devices', () => {
+  // 从配置 + 数据库中合并设备列表
+  const fromConfig = allSlaves(config).map(m => ({
+    device_id: m.deviceId, label: m.label,
+    link_id: m.linkId, slave: m.slave
+  }));
+  try {
+    const fromDb = db.listDevices();
+    // 按 deviceId 合并，以配置的 label 为准
+    const map = new Map();
+    fromConfig.forEach(d => map.set(d.device_id, d));
+    fromDb.forEach(d => {
+      if (!map.has(d.device_id)) map.set(d.device_id, d);
+    });
+    return Array.from(map.values());
+  } catch (e) { return fromConfig; }
+});
+
+ipcMain.on('set-config', (e, cfg) => {
+  const next = normalizeConfig(cfg);
+  config = next;
+  saveConfig();
+  sendToWindow('config', config);
+  if (collecting) startAll(config);
+});
+
+ipcMain.on('collect-start', () => startAll(config));
+ipcMain.on('collect-stop', () => stopAll());
+
+// 历史查询（点位详情 + 历史回放）
+ipcMain.handle('query-history', (e, { deviceId, startTs, endTs, limit }) => {
+  return db.queryRaw(deviceId, Number(startTs), Number(endTs), limit || 5000);
+});
+
+// 区间记录总数（不截断），用于提示是否被单次 5000 条上限截断
+ipcMain.handle('query-history-count', (e, { deviceId, startTs, endTs }) => {
+  return db.countRange(deviceId, Number(startTs), Number(endTs));
+});
+
+ipcMain.handle('query-aggregated', (e, { deviceId, startTs, endTs, granularity }) => {
+  return db.queryAggregated(deviceId, Number(startTs), Number(endTs), granularity || 'minute');
+});
+
+ipcMain.handle('query-stats', (e, { deviceId, rangeDays }) => {
+  return db.queryStats(deviceId, rangeDays || 1);
+});
+
+// 悬浮球控制
+ipcMain.on('toggle-float', () => {
+  if (floatWin && !floatWin.isDestroyed()) {
+    if (floatWin.isVisible()) floatWin.hide(); else floatWin.show();
+  } else createFloatWin();
+});
+
+ipcMain.on('open-external', (e, url) => {
+  require('electron').shell.openExternal(url);
+});
+
+// ---------- 生命周期 ----------
+// 锁拿不到也继续跑（沙箱/权限环境下锁文件可能写不出来）
+const gotLock = app.requestSingleInstanceLock();
+if (!gotLock) {
+  console.warn('[WARN] Single instance lock not acquired, continuing anyway');
+} else {
+  app.on('second-instance', () => showMainWindow());
+}
+// 无论是否拿到锁都继续创建窗口，不 quit
+
+app.whenReady().then(() => {
+    config = loadConfig();
+    
+    // 初始化数据库
+    try {
+      db.init(dbDir());
+    } catch (e) {
+      console.error('[DB] 初始化失败:', e.message);
+    }
+    
+    createMainWindow();
+    createFloatWin();
+    createTray();
+    
+    app.on('activate', () => {
+      showMainWindow();
+      if (!floatWin || floatWin.isDestroyed()) createFloatWin(); else floatWin.show();
+    });
+  });
+
+app.on('before-quit', () => {
+  quitting = true;
+  stopAll();
+  flushBuffer(true);
+  db.close();
+});

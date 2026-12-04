@@ -1,0 +1,20 @@
+# ---- 构建产物 ----
+build/
+dist/
+
+# ---- 运行时数据（本地生成，不入仓）----
+ESD-DB/
+ESD-CSV/
+ESD-CONFIG/
+logs/
+*.log
+
+# ---- 依赖 ----
+node_modules/
+
+# ---- 编辑器 / 系统 ----
+.vscode/
+.idea/
+*.swp
+Thumbs.db
+.DS_Store

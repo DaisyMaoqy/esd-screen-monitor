@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{background:transparent;overflow:hidden;font-family:"Microsoft YaHei","Segoe UI",sans-serif}
+.card{width:280px;background:rgba(8,20,36,.95);border:1px solid #1e4668;border-radius:14px;
+      padding:10px 12px;color:#e8f1fb;box-shadow:0 8px 32px rgba(0,0,0,.6);cursor:move;user-select:none;backdrop-filter:blur(8px)}
+.hd{display:flex;align-items:center;gap:8px;font-size:11px;color:#7fa8d4;margin-bottom:6px}
+.hd .sp{flex:1}
+.hd .x{cursor:pointer;color:#4a6b85;font-size:14px}
+.hd .x:hover{color:#ff6273}
+.worst{padding:8px 10px;border-radius:10px;background:#0a1a2c;border:1px solid #143458;display:flex;align-items:center;gap:10px}
+.worst .lv-tag{font-size:11px;font-weight:700;padding:2px 8px;border-radius:4px}
+.worst .v{font-size:20px;font-weight:800;font-variant-numeric:tabular-nums;margin-left:auto}
+.worst .nm{font-size:10px;color:#7fa8d4;margin-top:2px}
+.row{display:flex;gap:6px;margin-top:6px}
+.m{flex:1;background:#0d2036;border:1px solid #143458;border-radius:8px;padding:5px;text-align:center}
+.m b{display:block;font-size:14px;font-variant-numeric:tabular-nums}
+.m span{font-size:9px;color:#7fa8d4}
+.links{display:flex;gap:4px;margin-top:6px;flex-wrap:wrap}
+.lk{font-size:9px;padding:2px 6px;border-radius:10px;background:#0d2036;color:#5c84a0;border:1px solid #1e3a58}
+.lk.on{color:#c8f6ff;border-color:#0f7f9e;background:#0a3a4a}
+.tip{font-size:9px;color:#4a6b85;text-align:center;margin-top:5px}
+
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.6}}
+.pulse{animation:pulse 1.2s infinite}
+</style>
+</head>
+<body>
+<div class="card" id="card">
+  <div class="hd"><span>静电监控</span><span class="sp"></span><span class="x" id="cl">✕</span></div>
+  <div class="worst" id="worstBox">
+    <div style="flex:1">
+      <div class="lv-tag" id="wLvTag" style="background:#0f7f9e;color:#c8f6ff">待采集</div>
+      <div class="nm" id="wNm"></div>
+    </div>
+    <div class="v" id="wV" style="color:#00d9ff">--</div>
+  </div>
+  <div class="row">
+    <div class="m"><b id="mOn" style="color:#28d17c">0</b><span>在线</span></div>
+    <div class="m"><b id="mOff" style="color:#7fa8d4">0</b><span>离线</span></div>
+    <div class="m"><b id="mAl" style="color:#ff6273">0</b><span>报警</span></div>
+    <div class="m"><b id="mPend" style="color:#fbbf24">0</b><span>待处理</span></div>
+  </div>
+  <div class="links" id="links"></div>
+  <div class="tip">单击查看主界面 · 右键菜单</div>
+</div>
+<script>
+const api=window.floatApi;
+let lastLv=-1;
+const LVN=['正常','一级报警','二级报警','三级报警'];
+const LVC=['#00d9ff','#ffd23f','#ff9f40','#ff6273'];
+
+api.onData(d=>{
+  const s=d.stats||{};
+  document.getElementById('mOn').textContent=s.online||0;
+  document.getElementById('mOff').textContent=s.offline||0;
+  document.getElementById('mAl').textContent=s.alarm||0;
+  document.getElementById('mPend').textContent=s.pendingAlarm||0;
+  
+  const lv=s.worstLevel||0;
+  const lvTag=document.getElementById('wLvTag');
+  lvTag.textContent = s.total? LVN[lv] : '待采集';
+  lvTag.style.background = lv>=1 ? LVC[lv] : '#0f7f9e';
+  lvTag.style.color = lv>=1 ? '#04121c' : '#c8f6ff';
+  
+  const wV=document.getElementById('wV');
+  wV.textContent = s.worstValue!=null? ((s.worstValue>0?'+':'')+(s.worstValue*1000).toFixed(0)+' V') : '--';
+  wV.style.color = LVC[lv];
+  
+  document.getElementById('wNm').textContent = s.worstLabel||'';
+  document.getElementById('worstBox').style.borderColor = lv>=1? LVC[lv] : '#143458';
+  
+  const lk=document.getElementById('links');
+  const links=d.links||[];
+  lk.innerHTML=links.map(l=>`<span class="lk ${l.connected?'on':''}">${l.linkId}${l.connected?'●':'○'}</span>`).join('')||'<span class="lk">未启动</span>';
+  
+  if(lv>lastLv && lv>=1){ try{const a=new Audio('audio/di.mp3');a.play().catch(()=>{})}catch(e){} }
+  lastLv=lv;
+});
+
+// 交互
+const card=document.getElementById('card');
+let dragging=false, moved=0;
+
+card.addEventListener('mousedown',e=>{
+  if(e.button===2)return;
+  if(e.target.id==='cl'){api.close();return}
+  dragging=true;moved=0;
+  api.ignoreMouse(false);
+  api.dragStart();
+});
+window.addEventListener('mousemove',e=>{
+  if(!dragging){hit(e);return}
+  if(e.buttons===0){dragging=false;api.dragEnd();return}
+  moved=Math.max(moved, Math.abs(e.screenX)+Math.abs(e.screenY));
+  requestAnimationFrame(()=>{if(dragging)api.dragTick()});
+});
+window.addEventListener('mouseup',()=>{
+  if(!dragging)return;
+  dragging=false;api.dragEnd();
+  if(moved<=4) api.openMain();
+});
+card.addEventListener('contextmenu',e=>{e.preventDefault();api.contextMenu()});
+
+function hit(e){
+  const r=card.getBoundingClientRect();
+  const inside=e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom;
+  api.ignoreMouse(!inside);
+}
+api.ignoreMouse(true);
+
+let lastH=0;
+function syncHeight(){
+  const h=Math.ceil(card.getBoundingClientRect().height);
+  if(Math.abs(h-lastH)>=1){lastH=h;api.resize(h);}
+}
+if(window.ResizeObserver) new ResizeObserver(syncHeight).observe(card);
+window.addEventListener('load',syncHeight);
+syncHeight();
+</script>
+</body>
+</html>
