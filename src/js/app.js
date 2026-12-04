@@ -63,7 +63,7 @@ api.onData(d => {
   // 左列上：实时概况
   const online = stats.online || 0;
   const offline = stats.offline || 0;
-  const total = online + offline;
+  const total = stats.total || (online + offline);   // 接入点位=配置总数；链路重启时“待读”点位既不算在线也不算离线
   $('kOnline').textContent = online;
   $('kOffline').textContent = offline;
   $('kNodes').textContent = total;
@@ -91,11 +91,14 @@ api.onData(d => {
   });
   $('kPeak').textContent = peakV > 0 ? Math.round(peakV).toLocaleString('en-US') : '--';
   
-  // 更新趋势缓冲
+  // 更新趋势缓冲（同一笔采集可能因多处触发被重复推送，按点位时间戳去重，保证采样数=真实读数次数）
   state.currentDevices.forEach(x => {
     if(x.online && x.value != null){
       const arr = state.trendData[x.deviceId] = state.trendData[x.deviceId] || [];
-      arr.push({ t: x.ts || Date.now(), v: Math.round((x.value||0)*1000), grade: x.grade || 0 });
+      const t = x.ts || Date.now();
+      const last = arr[arr.length - 1];
+      if(last && last.t === t) return;
+      arr.push({ t, v: Math.round((x.value||0)*1000), grade: x.grade || 0 });
       if(arr.length > MAX_TREND) arr.shift();
     }
   });
