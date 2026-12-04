@@ -483,12 +483,20 @@ function sendToWindow(channel, payload) {
   if (win && !win.isDestroyed()) win.webContents.send(channel, payload);
 }
 
+// 以 125% 缩放下的三栏布局宽度为基准，高 DPI 时按比例缩略，保证主界面与悬浮窗观感一致
+const UI_BASE_W = 1536;
+function uiZoom() {
+  const wa = screen.getPrimaryDisplay().workAreaSize;
+  return Math.min(1, wa.width / UI_BASE_W);
+}
+
 function createMainWindow() {
-  const scale = screen.getPrimaryDisplay().scaleFactor || 1;
+  const display = screen.getPrimaryDisplay();
+  const wa = display.workAreaSize;
+  const zoom = uiZoom();
   win = new BrowserWindow({
-    width: Math.round(1920 / scale),
-    height: Math.round(1080 / scale),
-    minWidth: 1200, minHeight: 700,
+    width: wa.width, height: wa.height,
+    minWidth: 800, minHeight: 450,
     title: '静电监控大屏监测系统',
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
@@ -498,6 +506,11 @@ function createMainWindow() {
   
   win.removeMenu();
   win.loadFile(path.join(__dirname, 'src', 'screen.html'));
+  // 必须每次都显式设置：Chromium 会按来源记住上次 zoom，
+  // 若只在 zoom<1 时设置，曾在 200% 用过的机器回到 125%/100% 会被残留的小比例缩小
+  win.webContents.on('did-finish-load', () => {
+    if (win && !win.isDestroyed()) win.webContents.setZoomFactor(zoom);
+  });
   win.on('closed', () => { win = null; });
   win.on('close', e => { if (!quitting) { e.preventDefault(); win.hide(); } });
 
@@ -527,13 +540,12 @@ function createFloatWin() {
   if (floatWin && !floatWin.isDestroyed()) { floatWin.show(); return; }
   
   const display = screen.getPrimaryDisplay();
-  const scale = display.scaleFactor || 1;
-  const dipW = Math.round(FLOAT_W / scale);
-  const dipH = Math.round(floatDipH / scale);
-  floatDipH = dipH;
+  const z = uiZoom();                       // 与主界面同一缩放基准，观感保持一致
+  const dipW = Math.max(80, Math.round(FLOAT_W * z));
+  const dipH = Math.max(60, Math.round(floatDipH * z));
   
   const area = display.workArea;
-  const margin = Math.round(24 / scale);
+  const margin = Math.max(8, Math.round(24 * z));
   
   floatWin = new BrowserWindow({
     x: area.x + area.width - dipW - margin,
@@ -549,11 +561,12 @@ function createFloatWin() {
   
   floatWin.setAlwaysOnTop(true, 'screen-saver');
   floatWin.loadFile(path.join(__dirname, 'src', 'float.html'));
-  floatWin.webContents.setZoomFactor(1 / scale);
+  floatWin.webContents.setZoomFactor(z);
   floatWin.setIgnoreMouseEvents(true, { forward: true });
   
   floatWin.webContents.on('did-finish-load', () => {
     if (floatWin && !floatWin.isDestroyed()) {
+      floatWin.webContents.setZoomFactor(z);
       floatWin.webContents.send('float-config', {
         globalLevels: config.globalLevels,
         beep: config.beep,
@@ -597,13 +610,17 @@ ipcMain.on('float-close', () => {
   else if (floatWin && !floatWin.isDestroyed()) floatWin.hide();
 });
 ipcMain.on('float-resize', (e, cssH) => {
-  if (!floatWin || !floatWin.isDestroyed()) return;
-  const scale = screen.getPrimaryDisplay().scaleFactor || 1;
-  const h = Math.max(80, Math.min(500, Math.round(Number(cssH) || 0)));
-  const dipH = Math.max(80, Math.round(h / scale));
+  if (!floatWin || floatWin.isDestroyed()) return;
+  const z = uiZoom();
+  const h = Math.max(80, Math.min(600, Math.round(Number(cssH) || 0)));
+  const dipH = Math.max(60, Math.round(h * z));
   const b = floatWin.getBounds();
-  floatDipH = dipH;
-  floatWin.setBounds({ x: b.x, y: Math.round(b.y + b.height - dipH), width: b.width, height: dipH });
+  const area = screen.getPrimaryDisplay().workArea;
+  floatDipH = h;
+  // 以底边为锚点向上扩展，并保证整窗不超出工作区
+  let y = Math.round(b.y + b.height - dipH);
+  y = Math.max(area.y, Math.min(y, area.y + area.height - dipH));
+  floatWin.setBounds({ x: b.x, y, width: b.width, height: dipH });
 });
 ipcMain.on('float-open-main', showMainWindow);
 ipcMain.on('float-context-menu', () => {
