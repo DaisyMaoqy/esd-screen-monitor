@@ -10,7 +10,7 @@
  */
 'use strict';
 
-const { app, BrowserWindow, ipcMain, screen, Menu, Tray } = require('electron');
+const { app, BrowserWindow, ipcMain, screen, Menu, Tray, nativeTheme } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const net = require('net');
@@ -498,6 +498,7 @@ function createMainWindow() {
     width: wa.width, height: wa.height,
     minWidth: 800, minHeight: 450,
     title: '静电监控大屏监测系统',
+    backgroundColor: '#020713',
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true, nodeIntegration: false, sandbox: false
@@ -840,6 +841,8 @@ if (!gotLock) {
 
 app.whenReady().then(() => {
     config = loadConfig();
+    // 固定深色窗口外观：浅色主题系统上默认会画白色标题栏和 1px 直角外框，与本界面不协调
+    nativeTheme.themeSource = 'dark';
     
     // 初始化数据库
     try {
