@@ -236,6 +236,9 @@ function normalizeConfig(raw) {
       interval: Math.max(200, parseInt(l.interval, 10) || 1000),
       timeout: Math.max(200, parseInt(l.timeout, 10) || 1000),
       retries: Math.max(0, parseInt(l.retries, 10) || 1),
+      // 协议模式：rtu = 标准 Modbus-RTU 透传（默认，本批硬件即为该模式）；
+      //           tcp = Modbus-TCP 网关模式（MBAP 组帧，网关负责串口侧 CRC）
+      protocol: l.protocol === 'tcp' ? 'tcp' : 'rtu',
       mock: !!l.mock,
       slaves: cleanSlaves
     });
@@ -439,12 +442,14 @@ function startAll(cfg) {
   saveConfig();
   sendToWindow('collect-state', { collecting: true });
   
-  for (const l of config.links) {
+  config.links.forEach((l, idx) => {
     const LinkCls = l.mock ? MockLink : ModbusTcpLink;
     const link = new LinkCls({
       linkId: l.linkId, host: l.host, port: l.port,
       slaves: l.slaves.map(s => ({ slave: s.slave, deviceId: s.deviceId, label: s.label, mockBase: s.mockBase, mockAmp: s.mockAmp, mockOffline: s.mockOffline })),
-      interval: l.interval, timeout: l.timeout, retries: l.retries
+      interval: l.interval, timeout: l.timeout, retries: l.retries,
+      protocol: l.protocol,
+      startDelay: l.mock ? 0 : idx * 100   // 多链路错峰启动，避免同时冲击网关
     });
     link.on('data', handleData);
     link.on('offline', handleOffline);
@@ -466,7 +471,7 @@ function startAll(cfg) {
     link.on('notice', n => console.warn('[Link]', n));
     link.start();
     links.set(l.linkId, link);
-  }
+  });
   
   if (renderTimer) clearInterval(renderTimer);
   renderTimer = setInterval(flushRender, 500);
@@ -733,6 +738,7 @@ ipcMain.handle('test-link', (e, opts) => {
       // 复用真实链路类，读一次首从站寄存器
       const link = new ModbusTcpLink({
         linkId: '__test__', host, port, interval: 50, timeout, retries: 0,
+        protocol: (opts && opts.protocol) === 'tcp' ? 'tcp' : 'rtu',
         slaves: [{ slave, deviceId: '__test__', label: '测试点位' }]
       });
       const fail = msg => { clearTimeout(guard); link.stop(); finish({ ok: false, stage: 'modbus', msg }); };
