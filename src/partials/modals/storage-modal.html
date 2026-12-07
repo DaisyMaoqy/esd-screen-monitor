@@ -1,0 +1,92 @@
+<!-- ========== 存储概览弹窗 ========== -->
+<div class="modal-mask" id="storageModal">
+  <div class="modal" style="width:880px;max-width:94vw;max-height:86vh;display:flex;flex-direction:column">
+    <div class="modal-head">
+      <div>
+        <div class="modal-title">💾 存储概览</div>
+        <div class="modal-sub">数据库实时统计 · 年度文件明细 · 写入状态 · 三年容量预估</div>
+      </div>
+      <button class="modal-close" id="storageClose">✕</button>
+    </div>
+    <div class="modal-body" style="padding:18px 24px;overflow-y:auto">
+      <!-- 顶部 4 大指标横排 -->
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px">
+        <div style="background:linear-gradient(160deg,rgba(34,211,238,.1),rgba(8,28,56,.6));border:1px solid rgba(34,211,238,.3);border-radius:10px;padding:14px 16px;text-align:center">
+          <div style="font-size:12px;color:#7fa8d4;margin-bottom:6px">总记录数</div>
+          <div id="sTotalRows" style="font-size:26px;font-weight:700;color:#22d3ee;font-variant-numeric:tabular-nums;line-height:1.2">--</div>
+          <div style="font-size:11px;color:#5f7691;margin-top:4px">条</div>
+        </div>
+        <div style="background:linear-gradient(160deg,rgba(74,222,128,.1),rgba(8,28,56,.6));border:1px solid rgba(74,222,128,.3);border-radius:10px;padding:14px 16px;text-align:center">
+          <div style="font-size:12px;color:#7fa8d4;margin-bottom:6px">占用空间</div>
+          <div id="sSizeMB" style="font-size:26px;font-weight:700;color:#4ade80;font-variant-numeric:tabular-nums;line-height:1.2">--</div>
+          <div style="font-size:11px;color:#5f7691;margin-top:4px">MB</div>
+        </div>
+        <div style="background:linear-gradient(160deg,rgba(251,191,36,.1),rgba(8,28,56,.6));border:1px solid rgba(251,191,36,.3);border-radius:10px;padding:14px 16px;text-align:center">
+          <div style="font-size:12px;color:#7fa8d4;margin-bottom:6px">已留存天数</div>
+          <div id="sDays" style="font-size:26px;font-weight:700;color:#fbbf24;font-variant-numeric:tabular-nums;line-height:1.2">--</div>
+          <div style="font-size:11px;color:#5f7691;margin-top:4px">天</div>
+        </div>
+        <div style="background:linear-gradient(160deg,rgba(167,139,250,.1),rgba(8,28,56,.6));border:1px solid rgba(167,139,250,.3);border-radius:10px;padding:14px 16px;text-align:center">
+          <div style="font-size:12px;color:#7fa8d4;margin-bottom:6px" title="历史上写入过数据的点位（去重），删除配置后不会减少">历史点位</div>
+          <div id="sDevices" style="font-size:26px;font-weight:700;color:#a78bfa;font-variant-numeric:tabular-nums;line-height:1.2">--</div>
+          <div style="font-size:11px;color:#5f7691;margin-top:4px">个</div>
+        </div>
+      </div>
+
+      <!-- 年度数据文件明细 -->
+      <div style="background:rgba(8,28,56,.5);border:1px solid rgba(56,189,248,.15);border-radius:8px;padding:14px 18px;margin-bottom:14px">
+        <div style="color:#a5edff;font-size:13px;font-weight:600;margin-bottom:10px">📁 年度数据文件明细</div>
+        <div style="display:grid;grid-template-columns:70px 1fr 110px 100px 130px;gap:8px;font-size:11px;color:#5f7691;padding:0 4px 6px;border-bottom:1px solid rgba(56,189,248,.12)">
+          <span>年份</span><span>文件名</span><span style="text-align:right">记录数</span><span style="text-align:right">占用</span><span>占比</span>
+        </div>
+        <div id="sFileList" style="max-height:150px;overflow-y:auto"></div>
+      </div>
+
+      <!-- 写入状态 + 容量预估 两列 -->
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px">
+        <div style="background:rgba(8,28,56,.5);border:1px solid rgba(56,189,248,.15);border-radius:8px;padding:14px 18px">
+          <div style="color:#a5edff;font-size:13px;font-weight:600;margin-bottom:10px">✍️ 采集写入状态</div>
+          <div style="display:grid;grid-template-columns:auto 1fr;gap:7px 14px;font-size:12px">
+            <span style="color:#7fa8d4">最新写入</span><span id="sLatest" style="color:#a5edff;font-variant-numeric:tabular-nums">--</span>
+            <span style="color:#7fa8d4">最早记录</span><span id="sEarliest" style="color:#a5edff;font-variant-numeric:tabular-nums">--</span>
+            <span style="color:#7fa8d4">缓冲区待写</span><span id="sBuffered" style="color:#fbbf24;font-variant-numeric:tabular-nums">--</span>
+            <span style="color:#7fa8d4">落盘间隔</span><span id="sInterval" style="color:#a5edff">--</span>
+            <span style="color:#7fa8d4">日均写入</span><span id="sDailyRows" style="color:#a5edff;font-variant-numeric:tabular-nums">--</span>
+          </div>
+        </div>
+        <div style="background:rgba(8,28,56,.5);border:1px solid rgba(56,189,248,.15);border-radius:8px;padding:14px 18px">
+          <div style="color:#a5edff;font-size:13px;font-weight:600;margin-bottom:10px">📊 三年容量预估（按当前速率）</div>
+          <div style="display:grid;grid-template-columns:auto 1fr;gap:7px 14px;font-size:12px">
+            <span style="color:#7fa8d4">预计年记录</span><span id="sEstYearRows" style="color:#a5edff;font-variant-numeric:tabular-nums">--</span>
+            <span style="color:#7fa8d4">预计三年占用</span><span id="sEst3Year" style="color:#4ade80;font-weight:600;font-variant-numeric:tabular-nums">--</span>
+          </div>
+          <div style="margin-top:12px;font-size:11px;color:#5f7691;line-height:1.7">数据按年份分开存文件，写入时先写临时文件再替换，突然断电也不会损坏已有数据；<br>以后若升级为 SQLite 数据库分层存储，占用空间最多可降到现在的 1%。</div>
+        </div>
+      </div>
+
+      <!-- 存储路径 + 分层策略 -->
+      <div style="background:rgba(8,28,56,.5);border:1px solid rgba(56,189,248,.15);border-radius:8px;padding:14px 18px">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
+          <div style="color:#a5edff;font-size:13px;font-weight:600">存储路径 & 分层策略</div>
+          <div style="display:flex;gap:8px">
+            <button id="storageChooseFolder" style="padding:4px 12px;background:rgba(34,211,238,.12);border:1px solid rgba(34,211,238,.35);border-radius:4px;color:#22d3ee;cursor:pointer;font-size:11px">📁 更改存储目录…</button>
+            <button id="storageOpenFolder" style="padding:4px 12px;background:rgba(34,211,238,.12);border:1px solid rgba(34,211,238,.35);border-radius:4px;color:#22d3ee;cursor:pointer;font-size:11px">📂 打开数据文件夹</button>
+          </div>
+        </div>
+        <div style="font-size:12px;color:#7fa8d4;margin-bottom:6px;word-break:break-all;font-family:Consolas,monospace" id="sPath">--</div>
+        <div id="sPathNotice" style="font-size:10px;color:#5f7691;margin-bottom:10px;line-height:1.6;word-break:break-all">可自行更改存储目录，重启软件后生效；已有数据不会自动迁移。</div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap">
+          <div style="background:rgba(34,211,238,.08);border:1px solid rgba(34,211,238,.2);border-radius:4px;padding:6px 10px;font-size:11px;color:#a5edff">热层 秒级原始 30天</div>
+          <div style="background:rgba(168,85,247,.08);border:1px solid rgba(168,85,247,.2);border-radius:4px;padding:6px 10px;font-size:11px;color:#c4b5fd">温层 分钟聚合 1年</div>
+          <div style="background:rgba(34,197,94,.08);border:1px solid rgba(34,197,94,.2);border-radius:4px;padding:6px 10px;font-size:11px;color:#86efac">冷层 天级统计 3~5年</div>
+          <div style="background:rgba(251,113,133,.08);border:1px solid rgba(251,113,133,.2);border-radius:4px;padding:6px 10px;font-size:11px;color:#fda4af">事件表 报警独立 永久</div>
+        </div>
+      </div>
+
+      <div style="display:flex;gap:10px;justify-content:space-between;margin-top:14px">
+        <button id="storageClear" style="padding:8px 18px;background:rgba(251,113,133,.1);border:1px solid rgba(251,113,133,.4);border-radius:4px;color:#fb7185;cursor:pointer;font-size:12px">🗑 清空全部数据</button>
+        <button id="storageRefresh" style="padding:8px 18px;background:rgba(0,30,60,.6);border:1px solid rgba(56,189,248,.2);border-radius:4px;color:#7fa8d4;cursor:pointer;font-size:12px">🔄 刷新</button>
+      </div>
+    </div>
+  </div>
+</div>

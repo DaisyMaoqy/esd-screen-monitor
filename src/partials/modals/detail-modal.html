@@ -1,0 +1,148 @@
+<!-- ========== 详情弹窗（实时查看 + 历史回放） ========== -->
+<div class="modal-mask" id="detailModal">
+  <div class="modal">
+    <div class="modal-head">
+      <div>
+        <div class="modal-title" id="dDeviceName">点位详情</div>
+        <div class="modal-sub" id="dDeviceSub">--</div>
+      </div>
+      <button class="modal-close" id="dClose">✕</button>
+    </div>
+    
+    <div class="modal-tabs">
+      <div class="modal-tab active" data-tab="realtime">⚡ 实时监测</div>
+      <div class="modal-tab" data-tab="history">📜 历史回放</div>
+    </div>
+    
+    <div class="modal-body">
+      <!-- 实时监测 Tab -->
+      <div class="detail-layout" id="tab-realtime">
+        <div class="gauge-panel">
+          <div class="gauge-wrap">
+            <svg viewBox="10 28 310 192" id="gaugeSvg" preserveAspectRatio="xMidYMid meet">
+              <!-- 参考 esd-desktop：连续自然渐变 + 深色底轨 -->
+              <defs>
+                <linearGradient id="rtArcGrad" x1="0" y1="0" x2="1" y2="0">
+                  <stop offset="0%" stop-color="#ff6273"/><stop offset="14.65%" stop-color="#ff9f40"/>
+                  <stop offset="25%" stop-color="#ffd23f"/><stop offset="37.06%" stop-color="#00d9ff"/>
+                  <stop offset="62.94%" stop-color="#00d9ff"/><stop offset="75%" stop-color="#ffd23f"/>
+                  <stop offset="85.35%" stop-color="#ff9f40"/><stop offset="100%" stop-color="#ff6273"/>
+                </linearGradient>
+              </defs>
+              <path d="M 35 185 A 130 130 0 0 1 295 185" fill="none" stroke="#123a5e" stroke-width="19" stroke-linecap="round"/>
+              <path d="M 35 185 A 130 130 0 0 1 295 185" fill="none" stroke="url(#rtArcGrad)" stroke-width="14" stroke-linecap="round"/>
+              <g id="needle">
+                <line x1="165" y1="185" x2="165" y2="65" stroke="#00d9ff" stroke-width="3.5" stroke-linecap="round"/>
+                <circle cx="165" cy="185" r="7" fill="#00d9ff"/>
+              </g>
+              <text x="24" y="207" fill="#7fa8d4" font-size="12">−3000</text>
+              <text x="158" y="42" fill="#7fa8d4" font-size="12">0</text>
+              <text x="276" y="207" fill="#7fa8d4" font-size="12">+3000</text>
+            </svg>
+          </div>
+          <div class="gauge-reading">
+            <div class="gauge-num"><b id="dValue">--</b><span>V</span></div>
+            <div class="gauge-level" id="dLevel" style="color:#00d9ff">等待数据...</div>
+          </div>
+          <div class="gauge-minis">
+            <div class="mini-row">
+              <div class="mini-stat"><b id="dTemp">--</b><span>温度 ℃</span></div>
+              <div class="mini-stat"><b id="dHum">--</b><span>湿度 %</span></div>
+            </div>
+            <div class="mini-row">
+              <div class="mini-stat"><b id="dTime">--</b><span>最后更新</span></div>
+            </div>
+          </div>
+          <div class="storage-info">
+            <h4>设备统计（近24小时）</h4>
+            <table><tbody>
+              <tr><td>采样总数</td><td id="sCount">--</td></tr>
+              <tr><td>正峰值</td><td id="sMax">--</td></tr>
+              <tr><td>负峰值</td><td id="sMin">--</td></tr>
+              <tr><td>平均值</td><td id="sAvg">--</td></tr>
+              <tr><td>最高等级</td><td id="sMaxGrade">--</td></tr>
+            </tbody></table>
+          </div>
+        </div>
+        <div class="chart-panel">
+          <div class="chart-title"><span>实时静电趋势</span><span id="dRange">最近 120 秒 · V · 自适应量程</span></div>
+          <div id="rtChart" class="trend-canvas"></div>
+        </div>
+      </div>
+      
+      <!-- 历史回放 Tab -->
+      <div class="detail-layout" id="tab-history" style="display:none">
+        <div class="gauge-panel">
+          <div class="gauge-wrap">
+            <svg viewBox="10 28 310 192" preserveAspectRatio="xMidYMid meet">
+              <defs>
+                <linearGradient id="hArcGrad" x1="0" y1="0" x2="1" y2="0">
+                  <stop offset="0%" stop-color="#ff6273"/><stop offset="14.65%" stop-color="#ff9f40"/>
+                  <stop offset="25%" stop-color="#ffd23f"/><stop offset="37.06%" stop-color="#00d9ff"/>
+                  <stop offset="62.94%" stop-color="#00d9ff"/><stop offset="75%" stop-color="#ffd23f"/>
+                  <stop offset="85.35%" stop-color="#ff9f40"/><stop offset="100%" stop-color="#ff6273"/>
+                </linearGradient>
+              </defs>
+              <path d="M 35 185 A 130 130 0 0 1 295 185" fill="none" stroke="#123a5e" stroke-width="19" stroke-linecap="round"/>
+              <path d="M 35 185 A 130 130 0 0 1 295 185" fill="none" stroke="url(#hArcGrad)" stroke-width="14" stroke-linecap="round"/>
+              <g id="hNeedle">
+                <line x1="165" y1="185" x2="165" y2="65" stroke="#00d9ff" stroke-width="3.5" stroke-linecap="round"/>
+                <circle cx="165" cy="185" r="7" fill="#00d9ff"/>
+              </g>
+              <text x="24" y="207" fill="#7fa8d4" font-size="12">−3000</text>
+              <text x="158" y="42" fill="#7fa8d4" font-size="12">0</text>
+              <text x="276" y="207" fill="#7fa8d4" font-size="12">+3000</text>
+            </svg>
+          </div>
+          <div class="gauge-reading">
+            <div class="gauge-num"><b id="hValue">--</b><span>V</span></div>
+            <div class="gauge-level" id="hLevel" style="color:#00d9ff">选择时间后加载</div>
+          </div>
+          <div class="gauge-minis">
+            <div class="mini-row">
+              <div class="mini-stat"><b id="hTemp">--</b><span>温度 ℃</span></div>
+              <div class="mini-stat"><b id="hHum">--</b><span>湿度 %</span></div>
+            </div>
+            <div class="mini-row">
+              <div class="mini-stat"><b id="hTotal">--</b><span>总条数</span></div>
+            </div>
+          </div>
+          <button class="btn-hist" id="hPlayBtn">▶ 自动播放</button>
+        </div>
+        <div class="chart-panel">
+          <div class="chart-controls history-controls">
+            <label>开始日期</label><input type="date" id="hStartDate">
+            <label>开始时间</label><input type="time" id="hStartTime" value="00:00">
+            <label>结束日期</label><input type="date" id="hEndDate">
+            <label>结束时间</label><input type="time" id="hEndTime" value="23:59">
+            <button class="btn-hist" id="hLoadBtn">🔍 查询</button>
+            <button class="btn-hist ghost" id="hQuickBtn">最近1小时</button>
+          </div>
+          <div class="history-range-info" id="hRangeInfo">支持查询近三年数据；单次最多返回 5000 条，超出时仅显示最新部分，请缩小时间范围分段查询</div>
+          <div class="history-content">
+            <div id="histChart" class="trend-canvas"></div>
+            <div class="hist-col">
+              <div class="table-scroll">
+                <table class="history-table">
+                  <thead><tr><th>序号</th><th>时间</th><th>静电值(V)</th><th>等级</th><th>温度</th><th>湿度</th></tr></thead>
+                  <tbody id="histTableBody"></tbody>
+                </table>
+              </div>
+              <div class="history-pager" id="histPager">
+                <button class="pager-btn" data-page="prev">上一页</button>
+                <span class="pager-info" id="histPageInfo">共 0 条 · 第 0/0 页</span>
+                <button class="pager-btn" data-page="next">下一页</button>
+                <select id="histPageSize" class="pager-size" title="每页显示条数">
+                  <option value="20">20条/页</option>
+                  <option value="30">30条/页</option>
+                  <option value="50">50条/页</option>
+                  <option value="100">100条/页</option>
+                </select>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>

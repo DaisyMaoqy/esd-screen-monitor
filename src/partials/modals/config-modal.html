@@ -1,0 +1,53 @@
+<!-- ========== 配置弹窗（串口服务器 + 阈值） ========== -->
+<div class="modal-mask" id="configModal">
+  <div class="modal" style="width:860px;max-width:92vw;height:78vh">
+    <div class="modal-head">
+      <div>
+        <div class="modal-title">⚙ 串口服务器配置</div>
+        <div class="modal-sub">设置报警阈值 · 配置采集链路 · 管理从站通道</div>
+      </div>
+      <button class="modal-close" id="cfgClose">✕</button>
+    </div>
+    <div class="modal-body" style="display:flex;flex-direction:column;gap:16px;padding:18px 22px">
+      
+      <!-- 全局阈值 -->
+      <div style="background:rgba(8,28,56,.5);border:1px solid rgba(56,189,248,.15);border-radius:8px;padding:14px 18px">
+        <div style="color:#a5edff;font-size:13px;font-weight:600;margin-bottom:12px;letter-spacing:.5px">全局默认报警阈值（V）<span style="color:#7fa8d4;font-weight:400;font-size:11px;margin-left:10px">量程 ±3000V</span></div>
+        <div style="display:flex;gap:18px;align-items:center">
+          <label style="color:#fbbf24;font-size:12px">一级(黄) <input type="number" id="cfgT1" data-field="一级报警阈值" data-digits="4" data-required="true" title="1～3000V，最多4位数字" style="width:80px;padding:4px 6px;background:rgba(0,30,60,.6);border:1px solid rgba(251,191,36,.3);border-radius:4px;color:#fbbf24;margin-left:6px" min="1" max="3000" step="1"></label>
+          <label style="color:#fb9f40;font-size:12px">二级(橙) <input type="number" id="cfgT2" data-field="二级报警阈值" data-digits="4" data-required="true" title="1～3000V，最多4位数字" style="width:80px;padding:4px 6px;background:rgba(0,30,60,.6);border:1px solid rgba(251,159,64,.3);border-radius:4px;color:#fb9f40;margin-left:6px" min="1" max="3000" step="1"></label>
+          <label style="color:#fb7185;font-size:12px">三级(红) <input type="number" id="cfgT3" data-field="三级报警阈值" data-digits="4" data-required="true" title="1～3000V，最多4位数字" style="width:80px;padding:4px 6px;background:rgba(0,30,60,.6);border:1px solid rgba(251,113,133,.3);border-radius:4px;color:#fb7185;margin-left:6px" min="1" max="3000" step="1"></label>
+        </div>
+      </div>
+
+      <!-- 声音提醒 -->
+      <div style="background:rgba(8,28,56,.5);border:1px solid rgba(56,189,248,.15);border-radius:8px;padding:14px 18px">
+        <div style="color:#a5edff;font-size:13px;font-weight:600;margin-bottom:12px;letter-spacing:.5px">声音提醒<span style="color:#7fa8d4;font-weight:400;font-size:11px;margin-left:10px">报警触发时按等级节奏发出提示音（一级缓 / 二级急 / 三级连续急促）</span></div>
+        <div style="display:flex;gap:18px;align-items:center;flex-wrap:wrap">
+          <label style="color:#a5edff;font-size:12px;cursor:pointer"><input type="checkbox" id="cfgBuzzEn" style="margin-right:5px;vertical-align:middle">启用声音提醒（总开关）</label>
+          <label style="color:#fbbf24;font-size:12px;cursor:pointer"><input type="checkbox" id="cfgBuzzL1" style="margin-right:5px;vertical-align:middle">一级(黄)</label>
+          <label style="color:#fb9f40;font-size:12px;cursor:pointer"><input type="checkbox" id="cfgBuzzL2" style="margin-right:5px;vertical-align:middle">二级(橙)</label>
+          <label style="color:#fb7185;font-size:12px;cursor:pointer"><input type="checkbox" id="cfgBuzzL3" style="margin-right:5px;vertical-align:middle">三级(红)</label>
+          <button type="button" id="cfgBuzzTest" style="padding:4px 12px;background:rgba(34,211,238,.12);border:1px solid rgba(34,211,238,.35);border-radius:4px;color:#22d3ee;cursor:pointer;font-size:11px">🔔 试听</button>
+        </div>
+      </div>
+
+      <!-- 链路列表：标题固定，仅卡片列表内部滚动 -->
+      <div style="flex:1;min-height:0;display:flex;flex-direction:column">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
+          <div style="color:#a5edff;font-size:13px;font-weight:600;letter-spacing:.5px">串口服务器链路</div>
+          <button id="cfgAddLink" style="padding:6px 14px;background:rgba(34,211,238,.15);border:1px solid rgba(34,211,238,.4);border-radius:4px;color:#22d3ee;cursor:pointer;font-size:12px">＋ 添加链路</button>
+        </div>
+        <div id="cfgLinkList" style="display:flex;flex-direction:column;gap:12px;flex:1;min-height:0;overflow-y:auto;padding-right:2px"></div>
+      </div>
+
+      <!-- 底部按钮 -->
+      <div style="display:flex;gap:10px;align-items:center;justify-content:flex-end;padding-top:10px;border-top:1px solid rgba(56,189,248,.12)">
+        <span id="cfgFormHint" role="status" style="margin-right:auto;font-size:11px;color:#fb7185;line-height:1.4"></span>
+        <button id="cfgRestore" title="恢复上一次保存前的配置（自动保留最近 3 次备份）" style="padding:8px 18px;background:rgba(0,30,60,.6);border:1px solid rgba(251,191,36,.35);border-radius:4px;color:#fbbf24;cursor:pointer;font-size:12px">恢复上一版</button>
+        <button id="cfgReset" style="padding:8px 18px;background:rgba(0,30,60,.6);border:1px solid rgba(56,189,248,.2);border-radius:4px;color:#7fa8d4;cursor:pointer;font-size:12px">重置</button>
+        <button id="cfgSave" style="padding:8px 22px;background:linear-gradient(135deg,rgba(34,211,238,.85),rgba(14,165,233,.85));border:none;border-radius:4px;color:#001e3c;cursor:pointer;font-weight:600;font-size:12px">💾 保存配置</button>
+      </div>
+    </div>
+  </div>
+</div>

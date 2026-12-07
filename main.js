@@ -531,7 +531,7 @@ function createMainWindow() {
   });
   
   win.removeMenu();
-  win.loadFile(path.join(__dirname, 'src', 'screen.html'));
+  win.loadFile(path.join(__dirname, 'out', 'screen.html'));
   // 必须每次都显式设置：Chromium 会按来源记住上次 zoom，
   // 若只在 zoom<1 时设置，曾在 200% 用过的机器回到 125%/100% 会被残留的小比例缩小
   win.webContents.on('did-finish-load', () => {
@@ -586,7 +586,7 @@ function createFloatWin() {
   });
   
   floatWin.setAlwaysOnTop(true, 'screen-saver');
-  floatWin.loadFile(path.join(__dirname, 'src', 'float.html'));
+  floatWin.loadFile(path.join(__dirname, 'out', 'float.html'));
   floatWin.webContents.setZoomFactor(z);
   floatWin.setIgnoreMouseEvents(true, { forward: true });
   
