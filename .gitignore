@@ -14,6 +14,10 @@ logs/
 # ---- 依赖 ----
 node_modules/
 
+# ---- 本地工作文档（仅本机维护更新，不入仓）----
+project_summary.md
+MODBUS-TCP改造执行清单.md
+
 # ---- 编辑器 / 系统 ----
 .vscode/
 .idea/
