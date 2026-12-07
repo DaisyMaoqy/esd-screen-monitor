@@ -167,8 +167,8 @@ export function renderHistTable(){
       <td title="${fullTime}">${shortTime}</td>
       <td class="${LVCLS[lv]}">${(v>0?'+':'')+Math.round(v)}</td>
       <td>${LVN[lv]}</td>
-      <td>${r.temperature||'--'}</td>
-      <td>${r.humidity||'--'}</td>
+      <td>${r.temperature != null ? Number(r.temperature).toFixed(1) : '--'}</td>
+      <td>${r.humidity != null ? Number(r.humidity).toFixed(1) : '--'}</td>
     </tr>`;
   }).join('');
   updateHistPager();
@@ -201,8 +201,8 @@ export function showHistoryFrame(idx){
   
   setGaugeNeedle('hNeedle', v, lv);
   
-  $('hTemp').textContent = r.temperature || '--';
-  $('hHum').textContent = r.humidity || '--';
+  $('hTemp').textContent = r.temperature != null ? Number(r.temperature).toFixed(1) : '--';
+  $('hHum').textContent = r.humidity != null ? Number(r.humidity).toFixed(1) : '--';
   $('hTotal').textContent = state.historyData.length;
   
   drawHistChart();

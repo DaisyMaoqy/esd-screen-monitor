@@ -186,7 +186,7 @@ export function renderConfigLinks(links){
             btn.textContent='模拟模式'; btn.title=r.msg || '';
           } else if(r.ok && r.stage === 'modbus'){
             btn.textContent='✓ ' + Number(r.value).toFixed(2) + 'kV';
-            btn.title=`电压 ${Number(r.value).toFixed(3)}kV / ${r.temperature}℃ / ${r.humidity}%`;
+            btn.title=`电压 ${Number(r.value).toFixed(3)}kV / ${Number(r.temperature).toFixed(1)}℃ / ${Number(r.humidity).toFixed(1)}%`;
           } else if(r.ok){
             btn.textContent='✓ 通达'; btn.title=r.msg || '';
           } else {

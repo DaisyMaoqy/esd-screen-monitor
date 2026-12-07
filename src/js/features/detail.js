@@ -148,8 +148,8 @@ export function updateRealtimeDetail(dev){
   $('dLevel').style.color = LVC[lv];
   setGaugeNeedle('needle', v, lv);
   
-  $('dTemp').textContent = dev.temperature != null ? dev.temperature : '--';
-  $('dHum').textContent = dev.humidity != null ? dev.humidity : '--';
+  $('dTemp').textContent = dev.temperature != null ? Number(dev.temperature).toFixed(1) : '--';
+  $('dHum').textContent = dev.humidity != null ? Number(dev.humidity).toFixed(1) : '--';
   $('dRaw').textContent = dev.raw != null ? dev.raw : '--';
   const dt = new Date(dev.ts || Date.now());
   $('dTime').textContent = `${pad(dt.getHours())}:${pad(dt.getMinutes())}:${pad(dt.getSeconds())}`;

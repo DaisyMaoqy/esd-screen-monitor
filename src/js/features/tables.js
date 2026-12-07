@@ -40,8 +40,8 @@ export function renderDataTable(){
       tr.querySelector('.val').className = 'val ' + LVCLS[d.grade || 0];
       tr.querySelector('.st').innerHTML = `<span class="status-pill" style="background:${LVC[d.grade||0]}">${LVN[d.grade||0]}</span>`;
     }
-    tr.querySelector('.tp').textContent = d.temperature != null ? d.temperature + '℃' : '--';
-    tr.querySelector('.hm').textContent = d.humidity != null ? d.humidity + '%' : '--';
+    tr.querySelector('.tp').textContent = d.temperature != null ? Number(d.temperature).toFixed(1) + '℃' : '--';
+    tr.querySelector('.hm').textContent = d.humidity != null ? Number(d.humidity).toFixed(1) + '%' : '--';
     const ts = d.ts || Date.now();
     const dt = new Date(ts);
     tr.querySelector('.tm').textContent = `${pad(dt.getHours())}:${pad(dt.getMinutes())}:${pad(dt.getSeconds())}`;
