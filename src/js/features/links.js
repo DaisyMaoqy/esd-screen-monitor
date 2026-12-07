@@ -52,7 +52,7 @@ export function renderLinkModal(links){
       </div>`;
     }).join('');
 
-    return `<div style="border:1px solid rgba(56,189,248,.18);border-radius:8px;background:rgba(8,28,56,.35);overflow:hidden">
+    return `<div style="border:1px solid rgba(56,189,248,.18);border-radius:8px;background:rgba(8,28,56,.35);overflow:hidden;display:flex;flex-direction:column;flex:1 1 0;min-height:170px">
       <div style="display:flex;align-items:center;gap:10px;padding:10px 14px;background:rgba(8,28,56,.5);border-bottom:1px solid rgba(56,189,248,.12)">
         <span style="color:${color};font-weight:700;font-size:13px">${l.linkId}</span>
         <span style="color:#7fa8d4;font-size:11px;font-variant-numeric:tabular-nums">${l.host}:${l.port}</span>
@@ -62,8 +62,8 @@ export function renderLinkModal(links){
           <span style="color:${color};font-weight:600;font-size:12px">${l.connected?'● 在线':'○ 离线'}</span>
         </span>
       </div>
-      <div style="display:flex;gap:14px;padding:10px 14px">
-        <div style="flex:1;min-width:0">
+      <div style="display:flex;gap:14px;padding:10px 14px;flex:1;min-height:0">
+        <div style="flex:1;min-width:0;overflow:hidden">
           <div style="color:#7fa8d4;font-size:11px;margin-bottom:6px">链路指标</div>
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px 16px;font-size:11px">
             <div style="color:#7fa8d4">协议模式</div><div style="color:#a5edff">${cfg.protocol==='tcp'?'Modbus-TCP':'RTU 透传'}</div>
@@ -74,9 +74,11 @@ export function renderLinkModal(links){
             <div style="color:#7fa8d4">最近错误</div><div style="color:#ff6273;max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${lastErr}">${lastErr}</div>
           </div>
         </div>
-        <div class="link-slave-list" data-link-id="${l.linkId}" style="flex:1;min-width:0;max-height:160px;overflow-y:auto">
+        <div style="flex:1;min-width:0;min-height:0;display:flex;flex-direction:column">
           <div style="color:#7fa8d4;font-size:11px;margin-bottom:6px">从站通道 ${slaveCount>0?`(${okCount}在线)`:''}</div>
-          ${slaveList || '<div style="color:#5f7691;font-size:11px">暂无从站</div>'}
+          <div class="link-slave-list" data-link-id="${l.linkId}" style="flex:1;min-height:0;overflow-y:auto">
+            ${slaveList || '<div style="color:#5f7691;font-size:11px">暂无从站</div>'}
+          </div>
         </div>
       </div>
     </div>`;
