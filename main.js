@@ -802,10 +802,18 @@ ipcMain.handle('list-devices', () => {
 
 ipcMain.on('set-config', (e, cfg) => {
   const next = normalizeConfig(cfg);
+  const linksChanged = JSON.stringify((config && config.links) || []) !== JSON.stringify(next.links);
   config = next;
   saveConfig();
   sendToWindow('config', config);
   if (collecting) startAll(config);
+  else if (linksChanged) {
+    // 未采集时修改链路（如取消模拟模式）：清掉旧点位状态并立即推送一次快照，
+    // 否则界面会继续显示上一模式的模拟数据，看起来像“点位状态没有同步”
+    devices.clear();
+    dirty = true;
+    flushRender();
+  }
 });
 
 ipcMain.on('collect-start', () => startAll(config));

@@ -86,7 +86,8 @@ export function renderOfflineTable(){
   cnt.textContent = off.length;
   if(!off.length){
     const waiting = state.currentDevices.some(d => d.waiting);
-    tb.innerHTML = `<tr><td colspan="5" style="text-align:center;color:${waiting ? '#7fa8d4' : '#28d17c'};padding:20px">${waiting ? '正在连接点位...' : '✓ 全部点位在线'}</td></tr>`;
+    const tip = waiting ? (state.isCollecting ? '正在连接点位...' : '等待采集数据...') : '✓ 全部点位在线';
+    tb.innerHTML = `<tr><td colspan="5" style="text-align:center;color:${waiting ? '#7fa8d4' : '#28d17c'};padding:20px">${tip}</td></tr>`;
     syncTableClone(tb); return;
   }
   
