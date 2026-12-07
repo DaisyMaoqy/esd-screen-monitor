@@ -320,7 +320,7 @@ function getStorageInfo() {
           rows.forEach(r => {
             rowCount++;
             if (r.device_id) deviceSet.add(r.device_id);
-            if (r.ts) { earliestTs = Math.min(earliestTs, r.ts); latestTs = Math.max(latestTs, r.ts); }
+            if (r.timestamp) { earliestTs = Math.min(earliestTs, r.timestamp); latestTs = Math.max(latestTs, r.timestamp); }
           });
         });
       } catch (e) {}
