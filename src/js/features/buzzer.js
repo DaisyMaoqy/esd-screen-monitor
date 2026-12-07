@@ -47,6 +47,6 @@ export function maybeBuzz(lvArr){
 }
 
 export function updateBuzzerBtn(){
-  $('buzzerBtn').innerHTML = state.buzzCfg.enabled ? '🔊 蜂鸣' : '🔇 已静音';
+  $('buzzerBtn').innerHTML = state.buzzCfg.enabled ? '🔊 声音提醒' : '🔇 已静音';
   $('buzzerBtn').style.opacity = state.buzzCfg.enabled ? '1' : '.55';
 }

@@ -22,7 +22,7 @@
   background:linear-gradient(180deg,rgba(14,76,110,.95),rgba(6,34,66,.9));
   clip-path:polygon(8% 0,92% 0,100% 52%,92% 100%,8% 100%,0 52%)
 }
-/* 左侧：链路/存储/蜂鸣/配置；右侧：开始采集/悬浮球 + 时间（时间在最右，两个按钮紧贴其左侧） */
+/* 左侧：链路/存储/配置；右侧：开始采集/悬浮球/声音提醒 + 时间（时间在最右，按钮紧贴其左侧） */
 .top-left{display:flex;align-items:center;gap:clamp(6px,.9vw,14px);z-index:2}
 .top-right{display:flex;align-items:center;gap:clamp(6px,.9vw,14px);z-index:4}
 .clock{font-size:clamp(12px,.85vw,18px);color:#67e8f9;font-variant-numeric:tabular-nums;white-space:nowrap}
