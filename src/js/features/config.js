@@ -312,6 +312,8 @@ export function initConfigModal(){
       });
       // 保留旧配置中的模拟演示字段（mockBase/mockAmp/mockOffline），DOM 不编辑这些，避免保存时丢失
       const oldLink = (state.cfgCurrent.links || []).find(x => x.linkId === link.linkId);
+      // 协议模式暂未在界面提供下拉框，保存时沿用原值，避免手动配置的 tcp 被重置为 rtu
+      if(oldLink && oldLink.protocol === 'tcp') link.protocol = 'tcp';
       link.slaves.forEach(sl => {
         const os = oldLink && (oldLink.slaves || []).find(o => o.deviceId === sl.deviceId && String(o.slave) === String(sl.slave));
         if(os) ['mockBase','mockAmp','mockOffline'].forEach(k => { if(os[k] != null) sl[k] = os[k]; });

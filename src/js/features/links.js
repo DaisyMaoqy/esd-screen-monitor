@@ -66,8 +66,9 @@ export function renderLinkModal(links){
         <div style="flex:1;min-width:0">
           <div style="color:#7fa8d4;font-size:11px;margin-bottom:6px">链路指标</div>
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px 16px;font-size:11px">
+            <div style="color:#7fa8d4">协议模式</div><div style="color:#a5edff">${cfg.protocol==='tcp'?'Modbus-TCP':'RTU 透传'}</div>
             <div style="color:#7fa8d4">采集间隔</div><div style="color:#a5edff;font-variant-numeric:tabular-nums">${cfg.interval||1000} ms</div>
-            <div style="color:#7fa8d4">超时设置</div><div style="color:#a5edff;font-variant-numeric:tabular-nums">${cfg.timeout||1000} ms</div>
+            <div style="color:#7fa8d4">超时设置</div><div style="color:#a5edff;font-variant-numeric:tabular-nums">${cfg.timeout||3000} ms</div>
             <div style="color:#7fa8d4">从站总数</div><div style="color:#a5edff;font-variant-numeric:tabular-nums">${slaveCount}</div>
             <div style="color:#7fa8d4">成功/失败</div><div>${okCount>0?`<span style="color:#28d17c">${okCount}</span>`:`<span style="color:#5f7691">0</span>`}<span style="color:#5f7691">/</span>${failCount>0?`<span style="color:#ff6273">${failCount}</span>`:`<span style="color:#5f7691">0</span>`}</div>
             <div style="color:#7fa8d4">最近错误</div><div style="color:#ff6273;max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${lastErr}">${lastErr}</div>
