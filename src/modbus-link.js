@@ -88,7 +88,7 @@ class ModbusTcpLink extends EventEmitter {
     if (this.timer) { clearTimeout(this.timer); this.timer = null; }
     if (this.reconnectTimer) { clearTimeout(this.reconnectTimer); this.reconnectTimer = null; }
     if (this._statusCheckTimer) { clearInterval(this._statusCheckTimer); this._statusCheckTimer = null; }
-    if (this.socket) { try { this.socket.destroy(); } catch (e) {} this.socket = null; }
+    if (this.socket) { try { this.socket.removeAllListeners(); this.socket.destroy(); } catch (e) {} this.socket = null; }
     this.connected = false;
     this.failCounts.clear();
     this._allOffline = false;
@@ -151,7 +151,9 @@ class ModbusTcpLink extends EventEmitter {
     this.emit('status', { linkId: this.linkId, connected: false, msg: '重连中...' });
     this.reconnectTimer = setTimeout(() => {
       this.reconnectTimer = null;
-      if (this.socket) { try { this.socket.destroy(); } catch (e) {} this.socket = null; }
+      // 先摘掉旧 socket 的监听再销毁，避免它迟到的 close/error 再冒出一批 offline 事件，
+      // 导致恢复链路时离线列表“清空后又闪现旧离线点位”
+      if (this.socket) { try { this.socket.removeAllListeners(); this.socket.destroy(); } catch (e) {} this.socket = null; }
       this._connect();
     }, 2000);
   }
