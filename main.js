@@ -234,7 +234,8 @@ function normalizeConfig(raw) {
       linkId, host: String(l.host || '127.0.0.1'),
       port: Math.min(65535, Math.max(1, parseInt(l.port, 10) || 4001)),
       interval: Math.max(200, parseInt(l.interval, 10) || 1000),
-      timeout: Math.max(200, parseInt(l.timeout, 10) || 1000),
+      // 与运行时下限一致：串口服务器单次往返常接近 1s，低于 2000ms 会误判超时
+      timeout: Math.min(60000, Math.max(2000, parseInt(l.timeout, 10) || 3000)),
       retries: Math.max(0, parseInt(l.retries, 10) || 1),
       // 协议模式：rtu = 标准 Modbus-RTU 透传（默认，本批硬件即为该模式）；
       //           tcp = Modbus-TCP 网关模式（MBAP 组帧，网关负责串口侧 CRC）
