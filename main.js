@@ -394,7 +394,7 @@ function flushRender() {
     return { linkId: l.linkId, host: l.host, port: l.port, mock: l.mock,
              connected: link ? link.connected : false,
              lastDataTs: lst.lastDataTs || null,
-             lastError: lst.lastError || '',
+             lastError: lst.lastError || '', lastErrorTs: lst.lastErrorTs || null,
              slaves: l.slaves.map(s => {
                const st = devices.get(s.deviceId);
                return { slave: s.slave, label: s.label || s.deviceId, deviceId: s.deviceId,
@@ -468,7 +468,15 @@ function startAll(cfg) {
       console.error('[Link]', e);
       linkStats.set(l.linkId, Object.assign(linkStats.get(l.linkId) || {}, { lastError: (e && e.message) || String(e) }));
     });
-    link.on('notice', n => console.warn('[Link]', n));
+    link.on('notice', n => {
+      console.warn('[Link]', n);
+      // 记录“最近错误”，供链路弹窗排查；info 级（恢复）不算错误
+      if (n && (n.level === 'warn' || n.level === 'link') && n.msg) {
+        linkStats.set(l.linkId, Object.assign(linkStats.get(l.linkId) || {}, {
+          lastError: n.msg, lastErrorTs: Date.now()
+        }));
+      }
+    });
     link.start();
     links.set(l.linkId, link);
   });

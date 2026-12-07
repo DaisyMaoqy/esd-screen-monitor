@@ -37,7 +37,9 @@ export function renderLinkModal(links){
     const slaveCount = (l.slaves || []).length;
     const okCount = (l.slaves || []).filter(s => s.ok).length;
     const failCount = slaveCount - okCount;
-    const lastErr = l.lastError || '--';
+    const lastErr = l.lastError
+      ? `${l.lastError}${l.lastErrorTs ? '（' + new Date(l.lastErrorTs).toLocaleTimeString('zh-CN',{hour12:false}) + '）' : ''}`
+      : '--';
     const lastTs = l.lastDataTs ? new Date(l.lastDataTs).toLocaleTimeString('zh-CN',{hour12:false}) : '--';
 
     const slaveList = (l.slaves || []).map(s => {
