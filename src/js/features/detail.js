@@ -22,7 +22,6 @@ export function resetDetailView(){
   setGaugeNeedle('needle', 0, 0);
   $('dTemp').textContent = '--';
   $('dHum').textContent = '--';
-  $('dRaw').textContent = '--';
   $('dTime').textContent = '--';
   $('sCount').textContent = '--';
   $('sMax').textContent = '--';
@@ -137,7 +136,7 @@ export function updateRealtimeDetail(dev){
     $('dValue').textContent = '--'; $('dValue').style.color = '#94a3b8';
     $('dLevel').textContent = '离线'; $('dLevel').style.color = '#94a3b8';
     setGaugeNeedle('needle', 0, 0);
-    $('dTemp').textContent = '--'; $('dHum').textContent = '--'; $('dRaw').textContent = '--'; $('dTime').textContent = '--';
+    $('dTemp').textContent = '--'; $('dHum').textContent = '--'; $('dTime').textContent = '--';
     drawRealtimeChart(dev.deviceId);
     return;
   }
@@ -150,7 +149,6 @@ export function updateRealtimeDetail(dev){
   
   $('dTemp').textContent = dev.temperature != null ? Number(dev.temperature).toFixed(1) : '--';
   $('dHum').textContent = dev.humidity != null ? Number(dev.humidity).toFixed(1) : '--';
-  $('dRaw').textContent = dev.raw != null ? dev.raw : '--';
   const dt = new Date(dev.ts || Date.now());
   $('dTime').textContent = `${pad(dt.getHours())}:${pad(dt.getMinutes())}:${pad(dt.getSeconds())}`;
   
