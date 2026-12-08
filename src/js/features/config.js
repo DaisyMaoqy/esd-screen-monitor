@@ -20,6 +20,22 @@ function usedPortsForHost(host, excludeId){
     .filter(n => Number.isFinite(n) && n > 0);
 }
 
+// 红色错误提示：拦截保存时用，3 秒自动消失，不再叠加系统弹窗和底部红字
+let cfgToastTimer = null;
+function showCfgToast(msg){
+  let box = document.getElementById('cfgToast');
+  if(!box){
+    box = document.createElement('div');
+    box.id = 'cfgToast';
+    box.style.cssText = 'position:fixed;left:50%;top:50%;z-index:200;max-width:420px;padding:12px 16px;border-radius:8px;background:rgba(120,20,32,.96);border:1px solid rgba(251,113,133,.6);color:#ffe4e6;font-size:13px;line-height:1.6;box-shadow:0 8px 28px rgba(0,0,0,.5);opacity:0;transform:translate(-50%,-46%);transition:opacity .2s,transform .2s;pointer-events:none';
+    document.body.appendChild(box);
+  }
+  box.textContent = msg;
+  requestAnimationFrame(() => { box.style.opacity = '1'; box.style.transform = 'translate(-50%,-50%)'; });
+  clearTimeout(cfgToastTimer);
+  cfgToastTimer = setTimeout(() => { box.style.opacity = '0'; box.style.transform = 'translate(-50%,-46%)'; }, 3000);
+}
+
 // 该 IP 下已有端口的“下一个”，没有已用端口时从 4001 开始
 function nextPortForHost(host, excludeId){
   const used = usedPortsForHost(host, excludeId);
@@ -104,10 +120,9 @@ export function validateConfigForm(){
     const key = host + ':' + port;
     if(used.has(key)){
       const msg = `同一个 IP 下端口不能重复：${host}:${port} 已被 ${used.get(key)} 使用`;
-      showCfgHint(portEl, msg, true);
       portEl.classList.add('cfg-invalid');
       portEl.focus();
-      alert(msg);
+      showCfgToast(msg);
       return false;
     }
     used.set(key, card.dataset.id);
