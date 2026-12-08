@@ -1,6 +1,7 @@
 import { state } from '../core/state.js';
 import { $ } from '../core/dom.js';
 import { api } from '../core/api.js';
+import { showToast } from '../core/toast.js';
 import { playBuzzPattern, updateBuzzerBtn } from './buzzer.js';
 
 export function cfgFieldLabel(el){ return el.dataset.field || '该字段'; }
@@ -18,22 +19,6 @@ function usedPortsForHost(host, excludeId){
       return el ? parseInt(el.value, 10) : NaN;
     })
     .filter(n => Number.isFinite(n) && n > 0);
-}
-
-// 红色错误提示：拦截保存时用，3 秒自动消失，不再叠加系统弹窗和底部红字
-let cfgToastTimer = null;
-function showCfgToast(msg){
-  let box = document.getElementById('cfgToast');
-  if(!box){
-    box = document.createElement('div');
-    box.id = 'cfgToast';
-    box.style.cssText = 'position:fixed;left:50%;top:50%;z-index:200;max-width:420px;padding:12px 16px;border-radius:8px;background:rgba(120,20,32,.96);border:1px solid rgba(251,113,133,.6);color:#ffe4e6;font-size:13px;line-height:1.6;box-shadow:0 8px 28px rgba(0,0,0,.5);opacity:0;transform:translate(-50%,-46%);transition:opacity .2s,transform .2s;pointer-events:none';
-    document.body.appendChild(box);
-  }
-  box.textContent = msg;
-  requestAnimationFrame(() => { box.style.opacity = '1'; box.style.transform = 'translate(-50%,-50%)'; });
-  clearTimeout(cfgToastTimer);
-  cfgToastTimer = setTimeout(() => { box.style.opacity = '0'; box.style.transform = 'translate(-50%,-46%)'; }, 3000);
 }
 
 // 该 IP 下已有端口的“下一个”，没有已用端口时从 4001 开始
@@ -104,7 +89,7 @@ export function validateConfigForm(){
   for(const el of fields){
     if(!validateCfgField(el, true)){
       el.focus();
-      alert('请检查配置：' + cfgValidationMessage(el));
+      showToast(cfgValidationMessage(el));
       return false;
     }
   }
@@ -122,7 +107,7 @@ export function validateConfigForm(){
       const msg = `同一个 IP 下端口不能重复：${host}:${port} 已被 ${used.get(key)} 使用`;
       portEl.classList.add('cfg-invalid');
       portEl.focus();
-      showCfgToast(msg);
+      showToast(msg);
       return false;
     }
     used.set(key, card.dataset.id);
@@ -139,7 +124,7 @@ export function validateConfigForm(){
       const msg = g.name + '报警阈值必须满足：一级 < 二级 < 三级';
       showCfgHint(g.t1, msg, true);
       g.t1.classList.add('cfg-invalid'); g.t2.classList.add('cfg-invalid'); g.t3.classList.add('cfg-invalid');
-      g.t1.focus(); alert(msg); return false;
+      g.t1.focus(); showToast(msg); return false;
     }
   }
   return true;
@@ -328,7 +313,7 @@ export function initConfigModal(){
     if(firstLink){
       const rows = firstLink.querySelectorAll('.cfg-slave');
       if(!rows.length){
-        alert(`链路 ${firstLink.dataset.id} 还没有从站通道。\n请先点"＋ 添加从站通道"并填写点位信息，再新增链路。`);
+        showToast(`链路 ${firstLink.dataset.id} 还没有从站通道。\n请先点"＋ 添加从站通道"并填写点位信息，再新增链路。`, { duration: 4000 });
         return;
       }
       for(const row of rows){
@@ -339,7 +324,7 @@ export function initConfigModal(){
         ];
         const missing = fields.find(f => !f.el.value.trim());
         if(missing){
-          alert(`链路 ${firstLink.dataset.id} 有点位未填写完整：【${missing.name}】为空。\n\n请先完善该链路的点位信息（从站地址 / 点位名称 / 通道ID 均必填），再新增链路。`);
+          showToast(`链路 ${firstLink.dataset.id} 有点位未填写完整：【${missing.name}】为空。\n\n请先完善该链路的点位信息（从站地址 / 点位名称 / 通道ID 均必填），再新增链路。`, { duration: 4000 });
           missing.el.focus();
           missing.el.style.borderColor = '#fb7185';
           missing.el.style.boxShadow = '0 0 8px rgba(251,113,133,.5)';
@@ -417,8 +402,7 @@ export function initConfigModal(){
     if(!window.confirm('恢复上一次保存前的配置？\n当前配置会先自动备份，之后仍可点此切回。')) return;
     const r = await api.restoreConfigBackup();
     if(!r || !r.ok){
-      const hint = $('cfgFormHint');
-      if(hint){ hint.style.color = '#fb7185'; hint.textContent = (r && r.msg) || '没有可用的配置备份'; }
+      showToast((r && r.msg) || '没有可用的配置备份');
       return;
     }
     await openConfig();

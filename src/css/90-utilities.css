@@ -5,6 +5,19 @@
 /* 柱状图/折线图 SVG */
 .big-chart svg{width:100%;height:100%;display:block}
 
+/* ========== 全局轻提示（core/toast.js 调用） ========== */
+.app-toast{
+  position:fixed;left:50%;top:50%;z-index:200;max-width:420px;
+  padding:12px 16px;border-radius:8px;font-size:13px;line-height:1.6;
+  white-space:pre-line;box-shadow:0 8px 28px rgba(0,0,0,.5);
+  opacity:0;transform:translate(-50%,-46%);
+  transition:opacity .2s,transform .2s;pointer-events:none
+}
+.app-toast.show{opacity:1;transform:translate(-50%,-50%)}
+.app-toast.error{background:rgba(120,20,32,.96);border:1px solid rgba(251,113,133,.6);color:#ffe4e6}
+.app-toast.success{background:rgba(6,78,59,.96);border:1px solid rgba(52,211,153,.55);color:#d1fae5}
+.app-toast.info{background:rgba(8,47,73,.96);border:1px solid rgba(56,189,248,.5);color:#e0f2fe}
+
 /* ========== 窄窗口 / 高 DPI（如 200% 缩放）：纵向堆叠 + 页面滚动 ========== */
 @media (max-width:1200px){
   html,body{height:auto !important;min-height:100%;overflow-y:auto !important;overflow-x:hidden !important}

@@ -2,15 +2,16 @@ import { state } from '../core/state.js';
 import { LVN, LVC, LVCLS } from '../core/constants.js';
 import { $, pad } from '../core/dom.js';
 import { api } from '../core/api.js';
+import { showToast } from '../core/toast.js';
 import { setGaugeNeedle } from './detail.js';
 
 export function loadHistory(){
-  if(!state.activeDeviceId){ alert('请先选择点位'); return; }
+  if(!state.activeDeviceId){ showToast('请先选择点位'); return; }
   const sd = $('hStartDate').value + 'T' + $('hStartTime').value;
   const ed = $('hEndDate').value + 'T' + $('hEndTime').value;
   const startTs = new Date(sd).getTime();
   const endTs = new Date(ed).getTime();
-  if(isNaN(startTs)||isNaN(endTs)||startTs>=endTs){ alert('时间范围无效'); return; }
+  if(isNaN(startTs)||isNaN(endTs)||startTs>=endTs){ showToast('时间范围无效'); return; }
   const did = state.activeDeviceId;  // 记录发起查询时的点位，异步返回时校验，防止切换点位后被旧结果覆盖
 
   $('hRangeInfo').classList.remove('range-warn');
@@ -231,7 +232,7 @@ export function toggleHistoryPlay(){
   if(state.historyPlayTimer){
     pauseHistoryPlay();
   } else {
-    if(!state.historyData.length){ alert('请先查询历史数据'); return; }
+    if(!state.historyData.length){ showToast('请先查询历史数据'); return; }
     // 播放顺序与明细表一致：序号1（最新，图表最左点）→ 序号2 → ...，在图上从左往右跳动
     let pos = state.historyPlayIdx >= 0
       ? state.historySorted.findIndex(item => item.idx === state.historyPlayIdx)

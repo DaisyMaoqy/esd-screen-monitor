@@ -1,5 +1,6 @@
 import { $ } from '../core/dom.js';
 import { api } from '../core/api.js';
+import { showToast } from '../core/toast.js';
 import { state } from '../core/state.js';
 import { renderHistTable } from './history.js';
 
@@ -96,9 +97,9 @@ export function initStorageModal(){
         $('sPathNotice').style.color = '#fbbf24';
         alert('存储目录已保存：\n' + r.path + '\n\n请通过托盘右键“退出程序”，再重新启动软件。\n旧目录中的历史数据不会被删除或自动迁移。');
       }else if(r && !r.canceled){
-        alert('更改存储目录失败：' + (r.msg || '未知错误'));
+        showToast('更改存储目录失败：' + (r.msg || '未知错误'));
       }
-    }catch(e){ alert('更改存储目录失败：' + e.message); }
+    }catch(e){ showToast('更改存储目录失败：' + e.message); }
     btn.disabled = false;
   };
 
@@ -116,9 +117,9 @@ export function initStorageModal(){
         renderHistTable();
         Object.keys(state.trendData).forEach(k => delete state.trendData[k]);
       } else {
-        alert('清空失败：' + ((r && r.msg) || '未知错误'));
+        showToast('清空失败：' + ((r && r.msg) || '未知错误'));
       }
-    }catch(e){ alert('清空失败：' + e.message); }
+    }catch(e){ showToast('清空失败：' + e.message); }
     btn.disabled = false; btn.textContent = '🗑 清空全部数据';
     refreshStorage();
   };
