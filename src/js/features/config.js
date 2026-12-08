@@ -172,7 +172,7 @@ export function renderConfigLinks(links){
         <label style="color:#a5edff;font-size:12px">超时ms <input type="number" data-lk="timeout" data-field="${l.linkId} 超时时间" data-digits="5" data-required="true" title="2000～60000ms，最多5位数字（串口服务器单次往返常接近1秒）" min="2000" max="60000" step="1" value="${l.timeout||3000}" style="width:68px"></label>
         <label style="color:#a5edff;font-size:12px"><input type="checkbox" data-lk="mock" ${l.mock?'checked':''}> 模拟模式</label>
         ${l.mock ? '' : `<label style="color:${enabled?'#a5edff':'#7fa8d4'};font-size:12px"><input type="checkbox" data-lk="enabled" ${enabled?'checked':''}> 启用链路</label>`}
-        <button data-action="testLink" data-id="${l.linkId}" style="padding:3px 10px;background:rgba(34,211,238,.12);border:1px solid rgba(34,211,238,.35);border-radius:3px;color:#22d3ee;cursor:pointer;font-size:11px">测试连接</button>
+        ${l.mock ? '' : `<button data-action="testLink" data-id="${l.linkId}" style="padding:3px 10px;background:rgba(34,211,238,.12);border:1px solid rgba(34,211,238,.35);border-radius:3px;color:#22d3ee;cursor:pointer;font-size:11px">测试连接</button>`}
         <button data-action="rmLink" data-id="${l.linkId}" style="padding:3px 10px;background:rgba(251,113,133,.1);border:1px solid rgba(251,113,133,.3);border-radius:3px;color:#fb7185;cursor:pointer;font-size:11px">删除链路</button>
       </div>
       <div style="padding-left:8px;border-left:2px solid rgba(56,189,248,.12);${enabled?'':'opacity:.45'}">
@@ -211,10 +211,8 @@ export function renderConfigLinks(links){
       if(!card) return;
       const on = chk.checked;
       card.classList.toggle('cfg-disabled', !on);
-      // 背景和边框联动
       card.style.border = on ? '1px solid rgba(56,189,248,.2)' : '1px solid rgba(95,118,145,.25)';
       card.style.background = on ? 'rgba(8,28,56,.3)' : 'rgba(8,18,36,.35)';
-      // 角标
       card.querySelectorAll(':scope > span').forEach(s => s.remove());
       if(!on){
         const tip = document.createElement('span');
@@ -222,9 +220,20 @@ export function renderConfigLinks(links){
         tip.textContent = '已停用';
         card.appendChild(tip);
       }
-      // 两行 opacity
       card.children[0].style.opacity = on ? 1 : 0.55;
       card.children[1].style.opacity = on ? 1 : 0.45;
+    };
+  });
+
+  // 模拟模式切换：测试连接按钮、启用链路开关实时显隐
+  list.querySelectorAll('[data-lk="mock"]').forEach(chk => {
+    chk.onchange = () => {
+      const card = chk.closest('.cfg-link');
+      if(!card) return;
+      const mockOn = chk.checked;
+      // 模拟模式下不显示测试连接、也不显示启用链路（模拟演示天然启用）
+      card.querySelectorAll('[data-action="testLink"]').forEach(b => b.style.display = mockOn ? 'none' : '');
+      card.querySelectorAll('[data-lk="enabled"]').forEach(b => b.closest('label').style.display = mockOn ? 'none' : '');
     };
   });
 
@@ -252,26 +261,34 @@ export function renderConfigLinks(links){
         const slave = slaveEl ? slaveEl.value : '';
         const reset = () => setTimeout(() => { btn.textContent='测试连接'; btn.disabled=false; btn.title=''; }, 2500);
         if(!host || !port){
+          showToast('请先填写 IP 地址和端口');
           btn.textContent='请先填IP/端口'; btn.disabled=false; reset(); return;
         }
-        if(!api.testLink){ btn.textContent='接口未就绪'; btn.disabled=false; reset(); return; }
+        if(!api.testLink){
+          showToast('测试连接接口未就绪，请稍后重试');
+          btn.textContent='接口未就绪'; btn.disabled=false; reset(); return;
+        }
         btn.textContent='测试中...'; btn.disabled=true;
         api.testLink({ host, port, timeout, slave, mock }).then(r => {
           btn.disabled=false;
           if(r.stage === 'mock'){
             btn.textContent='模拟模式'; btn.title=r.msg || '';
           } else if(r.ok && r.stage === 'modbus'){
-            btn.textContent='✓ ' + Number(r.value).toFixed(2) + 'kV';
-            btn.title=`电压 ${Number(r.value).toFixed(3)}kV / ${Number(r.temperature).toFixed(1)}℃ / ${Number(r.humidity).toFixed(1)}%`;
+            const vV = (Number(r.value) * 1000);
+            btn.textContent = '✓ ' + (Number.isInteger(vV) ? vV.toString() : vV.toFixed(1)) + ' V';
+            btn.title = `电压 ${vV.toFixed(1)} V / 温度 ${Number(r.temperature).toFixed(1)} ℃ / 湿度 ${Number(r.humidity).toFixed(1)} %`;
           } else if(r.ok){
             btn.textContent='✓ 通达'; btn.title=r.msg || '';
           } else {
-            btn.textContent = r.stage === 'modbus' ? '✗ 读数失败' : '✗ 连接失败';
-            btn.title = r.msg || '';
+            // 失败时用红色轻提示弹出原因（测试按钮本身也会短暂显示「✗ 失败」作为兜底）
+            const stageLabel = r.stage === 'modbus' ? '读数失败' : '连接失败';
+            btn.textContent = '✗ ' + stageLabel;
+            showToast(`测试${stageLabel}：${r.msg || '未知错误'}`);
           }
           reset();
         }).catch(err => {
-          btn.disabled=false; btn.textContent='✗ 超时'; btn.title=String(err||'');
+          btn.disabled=false; btn.textContent='✗ 超时';
+          showToast('测试连接超时：' + String(err && err.message || err || '请求超时'));
           reset();
         });
         return;
