@@ -339,7 +339,7 @@ export function initConfigModal(){
     const idx = maxIdx + 1;
     const newId = 'L'+idx;
     const defaultHost = '192.168.1.174';
-    links.unshift({ linkId: newId, host: defaultHost, port: nextPortForHost(defaultHost, newId), interval:1000, timeout:1000, mock:true, slaves:[{slave:1,label:'',deviceId:''}], _new:true });
+    links.unshift({ linkId: newId, host: defaultHost, port: nextPortForHost(defaultHost, newId), interval:1000, timeout:2000, mock:true, slaves:[{slave:1,label:'',deviceId:''}], _new:true });
     state.cfgCurrent.links = links;
     renderConfigLinks(links);
   };
