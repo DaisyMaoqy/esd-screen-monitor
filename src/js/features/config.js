@@ -5,6 +5,30 @@ import { playBuzzPattern, updateBuzzerBtn } from './buzzer.js';
 
 export function cfgFieldLabel(el){ return el.dataset.field || '该字段'; }
 
+// 同一 IP 下已占用的端口（以界面当前填写值为准，包含未保存的修改）
+function usedPortsForHost(host, excludeId){
+  return Array.from(document.querySelectorAll('#cfgLinkList .cfg-link'))
+    .filter(card => card.dataset.id !== excludeId)
+    .filter(card => {
+      const el = card.querySelector('[data-lk="host"]');
+      return el && el.value.trim() === host;
+    })
+    .map(card => {
+      const el = card.querySelector('[data-lk="port"]');
+      return el ? parseInt(el.value, 10) : NaN;
+    })
+    .filter(n => Number.isFinite(n) && n > 0);
+}
+
+// 该 IP 下已有端口的“下一个”，没有已用端口时从 4001 开始
+function nextPortForHost(host, excludeId){
+  const used = usedPortsForHost(host, excludeId);
+  let port = used.length ? Math.max(...used) + 1 : 4001;
+  if(port > 65535) port = 4001;
+  while(used.includes(port) && port < 65535) port++;
+  return port;
+}
+
 export function showCfgHint(el, msg, persistent){
   const hint = $('cfgFormHint');
   hint.textContent = msg;
@@ -68,6 +92,27 @@ export function validateConfigForm(){
       return false;
     }
   }
+  // 同一个 IP 下端口不能重复
+  const used = new Map();
+  for(const card of document.querySelectorAll('#cfgLinkList .cfg-link')){
+    const hostEl = card.querySelector('[data-lk="host"]');
+    const portEl = card.querySelector('[data-lk="port"]');
+    if(!hostEl || !portEl) continue;
+    const host = hostEl.value.trim();
+    const port = parseInt(portEl.value, 10);
+    if(!host || !Number.isFinite(port)) continue;
+    const key = host + ':' + port;
+    if(used.has(key)){
+      const msg = `同一个 IP 下端口不能重复：${host}:${port} 已被 ${used.get(key)} 使用`;
+      showCfgHint(portEl, msg, true);
+      portEl.classList.add('cfg-invalid');
+      portEl.focus();
+      alert(msg);
+      return false;
+    }
+    used.set(key, card.dataset.id);
+  }
+
   const groups = [{name:'全局默认',t1:$('cfgT1'),t2:$('cfgT2'),t3:$('cfgT3')}];
   document.querySelectorAll('#cfgLinkList .cfg-slave').forEach((row,i) => {
     if(row.querySelector('.indChk') && row.querySelector('.indChk').checked){
@@ -112,7 +157,7 @@ export function renderConfigLinks(links){
   if(!links.length){ list.innerHTML = '<div style="color:#7fa8d4;text-align:center;padding:30px">暂无链路，点右上角 ＋ 添加</div>'; return; }
   const gl = (state.cfgCurrent && state.cfgCurrent.globalLevels) || {level1:500, level2:1000, level3:1500};
   list.innerHTML = links.map((l) => `
-    <div class="cfg-link" data-id="${l.linkId}" style="border:1px solid rgba(56,189,248,.2);border-radius:8px;padding:12px 16px;background:rgba(8,28,56,.3)">
+    <div class="cfg-link" data-id="${l.linkId}"${l._new?' data-new="1"':''} style="border:1px solid rgba(56,189,248,.2);border-radius:8px;padding:12px 16px;background:rgba(8,28,56,.3)">
       <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px">
         <span style="color:#22d3ee;font-weight:600">${l.linkId}</span>
         <label style="color:#a5edff;font-size:12px">IP <input data-lk="host" data-field="${l.linkId} IP地址" data-required="true" maxlength="45" title="IPv4/IPv6地址，最长45个字符" value="${l.host||''}" style="width:110px;padding:3px 6px;background:rgba(0,30,60,.6);border:1px solid rgba(56,189,248,.2);border-radius:3px;color:#a5edff;font-size:12px"></label>
@@ -203,10 +248,32 @@ export function renderConfigLinks(links){
       renderConfigLinks(state.cfgCurrent.links);
     };
   });
+
+  // 新链路：填写 IP 后自动带出该 IP 下已有端口的下一个
+  list.querySelectorAll('.cfg-link[data-new="1"]').forEach(card => {
+    const ipEl = card.querySelector('[data-lk="host"]');
+    const portEl = card.querySelector('[data-lk="port"]');
+    if(!ipEl || !portEl) return;
+    ipEl.addEventListener('change', () => {
+      const host = ipEl.value.trim();
+      if(!host) return;
+      portEl.value = nextPortForHost(host, card.dataset.id);
+      portEl.classList.remove('cfg-invalid');
+    });
+  });
 }
 
 // 配置弹窗事件接线：输入限制/校验、打开关闭、新增链路、保存、恢复默认、试听
 export function initConfigModal(){
+  // Windows 下偶发：窗口从后台被点击时，首次点击可能只激活窗口而不给输入框光标
+  // 这里在 mousedown 后补一次聚焦，避免需要点两次才能输入
+  document.addEventListener('mousedown', e => {
+    const el = e.target;
+    if(!(el instanceof HTMLElement) || !el.matches('#configModal input')) return;
+    if(document.activeElement === el) return;
+    setTimeout(() => { if(document.activeElement !== el) el.focus({ preventScroll: true }); }, 0);
+  }, true);
+
   // 文本输入在超限前拦截；数字输入在 input 事件中截回超长位数（type=number 不支持 maxlength）
   document.addEventListener('beforeinput', e => {
     const el = e.target;
@@ -270,7 +337,9 @@ export function initConfigModal(){
     const links = [...(state.cfgCurrent.links || [])];
     const maxIdx = links.reduce((m,l) => Math.max(m, parseInt((l.linkId||'').replace(/\D/g,''),10) || 0), 0);
     const idx = maxIdx + 1;
-    links.unshift({ linkId: 'L'+idx, host:'192.168.1.174', port:4001, interval:1000, timeout:1000, mock:true, slaves:[{slave:1,label:'',deviceId:''}] });
+    const newId = 'L'+idx;
+    const defaultHost = '192.168.1.174';
+    links.unshift({ linkId: newId, host: defaultHost, port: nextPortForHost(defaultHost, newId), interval:1000, timeout:1000, mock:true, slaves:[{slave:1,label:'',deviceId:''}], _new:true });
     state.cfgCurrent.links = links;
     renderConfigLinks(links);
   };
