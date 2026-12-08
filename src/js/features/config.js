@@ -156,19 +156,26 @@ export function renderConfigLinks(links){
   const list = $('cfgLinkList');
   if(!links.length){ list.innerHTML = '<div style="color:#7fa8d4;text-align:center;padding:30px">暂无链路，点右上角 ＋ 添加</div>'; return; }
   const gl = (state.cfgCurrent && state.cfgCurrent.globalLevels) || {level1:500, level2:1000, level3:1500};
-  list.innerHTML = links.map((l) => `
-    <div class="cfg-link" data-id="${l.linkId}"${l._new?' data-new="1"':''} style="border:1px solid rgba(56,189,248,.2);border-radius:8px;padding:12px 16px;background:rgba(8,28,56,.3)">
-      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px">
-        <span style="color:#22d3ee;font-weight:600">${l.linkId}</span>
+  list.innerHTML = links.map((l) => {
+    const enabled = l.enabled !== false;  // 未设置时默认 true
+    const linkCls = 'cfg-link' + (enabled ? '' : ' cfg-disabled');
+    const linkBorder = enabled ? 'rgba(56,189,248,.2)' : 'rgba(95,118,145,.25)';
+    const linkBg = enabled ? 'rgba(8,28,56,.3)' : 'rgba(8,18,36,.35)';
+    return `
+    <div class="${linkCls}" data-id="${l.linkId}"${l._new?' data-new="1"':''} style="position:relative;border:1px solid ${linkBorder};border-radius:8px;padding:12px 16px;background:${linkBg}">
+      ${!enabled ? '<span style="position:absolute;top:8px;right:12px;color:#5f7691;font-size:11px;background:rgba(95,118,145,.12);border:1px solid rgba(95,118,145,.3);padding:1px 6px;border-radius:3px">已停用</span>' : ''}
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;${enabled?'':'opacity:.55'}">
+        <span style="color:${enabled?'#22d3ee':'#7fa8d4'};font-weight:600">${l.linkId}</span>
         <label style="color:#a5edff;font-size:12px">IP <input data-lk="host" data-field="${l.linkId} IP地址" data-required="true" maxlength="45" title="IPv4/IPv6地址，最长45个字符" value="${l.host||''}" style="width:110px;padding:3px 6px;background:rgba(0,30,60,.6);border:1px solid rgba(56,189,248,.2);border-radius:3px;color:#a5edff;font-size:12px"></label>
         <label style="color:#a5edff;font-size:12px">端口 <input type="number" data-lk="port" data-field="${l.linkId} 端口" data-digits="5" data-required="true" title="1～65535，最多5位数字" min="1" max="65535" step="1" value="${l.port||4001}" style="width:68px"></label>
         <label style="color:#a5edff;font-size:12px">间隔ms <input type="number" data-lk="interval" data-field="${l.linkId} 采集间隔" data-digits="6" data-required="true" title="200～600000ms，最多6位数字" min="200" max="600000" step="1" value="${l.interval||1000}" style="width:68px"></label>
         <label style="color:#a5edff;font-size:12px">超时ms <input type="number" data-lk="timeout" data-field="${l.linkId} 超时时间" data-digits="5" data-required="true" title="2000～60000ms，最多5位数字（串口服务器单次往返常接近1秒）" min="2000" max="60000" step="1" value="${l.timeout||3000}" style="width:68px"></label>
         <label style="color:#a5edff;font-size:12px"><input type="checkbox" data-lk="mock" ${l.mock?'checked':''}> 模拟模式</label>
+        ${l.mock ? '' : `<label style="color:${enabled?'#a5edff':'#7fa8d4'};font-size:12px"><input type="checkbox" data-lk="enabled" ${enabled?'checked':''}> 启用链路</label>`}
         <button data-action="testLink" data-id="${l.linkId}" style="padding:3px 10px;background:rgba(34,211,238,.12);border:1px solid rgba(34,211,238,.35);border-radius:3px;color:#22d3ee;cursor:pointer;font-size:11px">测试连接</button>
         <button data-action="rmLink" data-id="${l.linkId}" style="padding:3px 10px;background:rgba(251,113,133,.1);border:1px solid rgba(251,113,133,.3);border-radius:3px;color:#fb7185;cursor:pointer;font-size:11px">删除链路</button>
       </div>
-      <div style="padding-left:8px;border-left:2px solid rgba(56,189,248,.12)">
+      <div style="padding-left:8px;border-left:2px solid rgba(56,189,248,.12);${enabled?'':'opacity:.45'}">
         ${(l.slaves||[]).map((s,si) => `
         <div class="cfg-slave" data-idx="${si}" style="display:flex;gap:6px;align-items:center;margin-bottom:6px;flex-wrap:wrap">
           <span style="color:#5f7691;font-size:11px;min-width:36px">从站</span>
@@ -185,8 +192,8 @@ export function renderConfigLinks(links){
         </div>`).join('')}
         <button data-action="addSlave" data-id="${l.linkId}" style="padding:4px 12px;background:rgba(56,189,248,.08);border:1px dashed rgba(56,189,248,.25);border-radius:3px;color:#7fa8d4;cursor:pointer;font-size:11px;margin-top:6px">＋ 添加从站通道</button>
       </div>
-    </div>
-  `).join('');
+    </div>`;
+  }).join('');
 
   // 独立阈值勾选：展开/收起三个阈值输入框
   list.querySelectorAll('.indChk').forEach(chk => {
@@ -194,6 +201,30 @@ export function renderConfigLinks(links){
       const lvSet = chk.closest('.cfg-slave').querySelector('.lvSet');
       lvSet.style.display = chk.checked ? 'flex' : 'none';
       lvSet.querySelectorAll('input').forEach(input => { input.disabled = !chk.checked; clearCfgInvalid(input); });
+    };
+  });
+
+  // 启用/停用切换：整条链路视觉联动
+  list.querySelectorAll('[data-lk="enabled"]').forEach(chk => {
+    chk.onchange = () => {
+      const card = chk.closest('.cfg-link');
+      if(!card) return;
+      const on = chk.checked;
+      card.classList.toggle('cfg-disabled', !on);
+      // 背景和边框联动
+      card.style.border = on ? '1px solid rgba(56,189,248,.2)' : '1px solid rgba(95,118,145,.25)';
+      card.style.background = on ? 'rgba(8,28,56,.3)' : 'rgba(8,18,36,.35)';
+      // 角标
+      card.querySelectorAll(':scope > span').forEach(s => s.remove());
+      if(!on){
+        const tip = document.createElement('span');
+        tip.style.cssText = 'position:absolute;top:8px;right:12px;color:#5f7691;font-size:11px;background:rgba(95,118,145,.12);border:1px solid rgba(95,118,145,.3);padding:1px 6px;border-radius:3px';
+        tip.textContent = '已停用';
+        card.appendChild(tip);
+      }
+      // 两行 opacity
+      card.children[0].style.opacity = on ? 1 : 0.55;
+      card.children[1].style.opacity = on ? 1 : 0.45;
     };
   });
 

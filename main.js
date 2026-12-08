@@ -241,6 +241,7 @@ function normalizeConfig(raw) {
       //           tcp = Modbus-TCP 网关模式（MBAP 组帧，网关负责串口侧 CRC）
       protocol: l.protocol === 'tcp' ? 'tcp' : 'rtu',
       mock: !!l.mock,
+      enabled: typeof l.enabled === 'boolean' ? l.enabled : true,
       slaves: cleanSlaves
     });
   });
@@ -443,14 +444,17 @@ function startAll(cfg) {
   saveConfig();
   sendToWindow('collect-state', { collecting: true });
   
-  config.links.forEach((l, idx) => {
+  let activeIdx = 0;
+  config.links.forEach((l) => {
+    // 未启用的链路跳过，不建实例也不占链路序号
+    if(!l.enabled){ console.log(`[Link ${l.linkId}] 已停用，跳过采集`); return; }
     const LinkCls = l.mock ? MockLink : ModbusTcpLink;
     const link = new LinkCls({
       linkId: l.linkId, host: l.host, port: l.port,
       slaves: l.slaves.map(s => ({ slave: s.slave, deviceId: s.deviceId, label: s.label, mockBase: s.mockBase, mockAmp: s.mockAmp, mockOffline: s.mockOffline })),
       interval: l.interval, timeout: l.timeout, retries: l.retries,
       protocol: l.protocol,
-      startDelay: l.mock ? 0 : idx * 100   // 多链路错峰启动，避免同时冲击网关
+      startDelay: l.mock ? 0 : activeIdx * 100   // 多链路错峰启动，避免同时冲击网关
     });
     link.on('data', handleData);
     link.on('offline', handleOffline);
@@ -480,6 +484,7 @@ function startAll(cfg) {
     });
     link.start();
     links.set(l.linkId, link);
+    if(!l.mock) activeIdx++;   // 只真实链路占错峰序号
   });
   
   if (renderTimer) clearInterval(renderTimer);
