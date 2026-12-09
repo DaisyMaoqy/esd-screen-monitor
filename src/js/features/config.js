@@ -172,8 +172,8 @@ export function renderConfigLinks(links){
         <label style="color:#a5edff;font-size:12px">间隔ms <input type="number" data-lk="interval" data-field="${l.linkId} 采集间隔" data-digits="6" data-required="true" title="200～600000ms，最多6位数字" min="200" max="600000" step="1" value="${l.interval||1000}" style="width:68px"></label>
         <label style="color:#a5edff;font-size:12px">超时ms <input type="number" data-lk="timeout" data-field="${l.linkId} 超时时间" data-digits="5" data-required="true" title="2000～60000ms，最多5位数字（串口服务器单次往返常接近1秒）" min="2000" max="60000" step="1" value="${l.timeout||3000}" style="width:68px"></label>
         <label style="color:#a5edff;font-size:12px"><input type="checkbox" data-lk="mock" ${l.mock?'checked':''}> 模拟模式</label>
-        ${l.mock ? '' : `<label style="color:${enabled?'#a5edff':'#7fa8d4'};font-size:12px"><input type="checkbox" data-lk="enabled" ${enabled?'checked':''}> 启用链路</label>`}
-        ${l.mock ? '' : `<button data-action="testLink" data-id="${l.linkId}" style="padding:3px 10px;background:rgba(34,211,238,.12);border:1px solid rgba(34,211,238,.35);border-radius:3px;color:#22d3ee;cursor:pointer;font-size:11px">测试连接</button>`}
+        <label style="color:${enabled?'#a5edff':'#7fa8d4'};font-size:12px"><input type="checkbox" data-lk="enabled" ${enabled?'checked':''}> 启用链路</label>
+        <button data-action="testLink" data-id="${l.linkId}" style="display:${l.mock?'none':''};padding:3px 10px;background:rgba(34,211,238,.12);border:1px solid rgba(34,211,238,.35);border-radius:3px;color:#22d3ee;cursor:pointer;font-size:11px">测试连接</button>
         <button data-action="rmLink" data-id="${l.linkId}" style="padding:3px 10px;background:rgba(251,113,133,.1);border:1px solid rgba(251,113,133,.3);border-radius:3px;color:#fb7185;cursor:pointer;font-size:11px">删除链路</button>
       </div>
       <div style="padding-left:8px;border-left:2px solid rgba(56,189,248,.12);${enabled?'':'opacity:.45'}">
@@ -226,15 +226,13 @@ export function renderConfigLinks(links){
     };
   });
 
-  // 模拟模式切换：测试连接按钮、启用链路开关实时显隐
+  // 模拟模式切换：「测试连接」只在真实链路可用；「启用链路」与模拟模式无关，始终可切换
   list.querySelectorAll('[data-lk="mock"]').forEach(chk => {
     chk.onchange = () => {
       const card = chk.closest('.cfg-link');
       if(!card) return;
       const mockOn = chk.checked;
-      // 模拟模式下不显示测试连接、也不显示启用链路（模拟演示天然启用）
       card.querySelectorAll('[data-action="testLink"]').forEach(b => b.style.display = mockOn ? 'none' : '');
-      card.querySelectorAll('[data-lk="enabled"]').forEach(b => b.closest('label').style.display = mockOn ? 'none' : '');
     };
   });
 
@@ -405,14 +403,14 @@ export function initConfigModal(){
     if(limitMsg) warnCfgInput(el, limitMsg);
   });
 
+  // 配置弹窗为表单编辑，点遮罩层不关闭，避免误触丢失未保存的修改（用右上角 ✕ 关闭）
   $('cfgClose').onclick = closeConfig;
-  $('configModal').onclick = e => { if(e.target.id === 'configModal') closeConfig(); };
 
   // 厂区管理弹窗
   $('cfgAreas').onclick = openAreaModal;
   $('areaClose').onclick = closeAreaModal;
   $('areaCancel').onclick = closeAreaModal;
-  $('areaModal').onclick = e => { if(e.target.id === 'areaModal') closeAreaModal(); };
+  // 同样点遮罩层不关闭，避免误触丢弃未保存的厂区改动
   $('areaAdd').onclick = () => {
     $('areaList').insertAdjacentHTML('beforeend', areaRowHtml({ prefix: '', name: '' }));
     const last = $('areaList').lastElementChild;
