@@ -153,6 +153,29 @@ export async function openConfig(){
 
 export function closeConfig(){ $('configModal').classList.remove('show'); }
 
+// 点位名称 = 厂区前缀 + 设备名；下拉选项来自「厂区管理」配置
+function cfgAreaList(){
+  return (state.cfgCurrent && state.cfgCurrent.areas) || (window.currentConfig && window.currentConfig.areas) || [];
+}
+function splitPointLabel(label){
+  for(const a of cfgAreaList()){
+    if(label && a.prefix && label.startsWith(a.prefix)) return { area: a.prefix, device: label.slice(a.prefix.length) };
+  }
+  return { area: '', device: label || '' };
+}
+function areaOptionsHtml(selected){
+  // 下拉显示厂区编码（前缀去掉尾部横杠），不用厂区显示名，避免中文名影响点位命名判断
+  const opts = cfgAreaList().map(a => `<option value="${a.prefix}" ${a.prefix===selected?'selected':''}>${(a.prefix||'').replace(/-+$/,'')}</option>`).join('');
+  return `<option value="" ${selected?'':'selected'}>（无厂区）</option>` + opts;
+}
+// 界面拆成厂区下拉+设备名两个控件，存回配置前拼成完整 label
+function joinPointLabel(sl){
+  if(sl.labelArea === undefined && sl.labelDevice === undefined) return;
+  sl.label = (sl.labelArea || '') + (sl.labelDevice || '');
+  delete sl.labelArea;
+  delete sl.labelDevice;
+}
+
 export function renderConfigLinks(links){
   const list = $('cfgLinkList');
   if(!links.length){ list.innerHTML = '<div style="color:#7fa8d4;text-align:center;padding:30px">暂无链路，点右上角 ＋ 添加</div>'; return; }
@@ -181,8 +204,12 @@ export function renderConfigLinks(links){
         <div class="cfg-slave" data-idx="${si}" style="display:flex;gap:6px;align-items:center;margin-bottom:6px;flex-wrap:wrap">
           <span style="color:#5f7691;font-size:11px;min-width:36px">从站</span>
           <input type="number" data-sk="slave" data-field="${l.linkId} 第${si+1}行从站地址" data-digits="3" data-required="true" title="1～247，最多3位数字" min="1" max="247" step="1" value="${s.slave||1}" style="width:50px;padding:3px 6px;background:rgba(0,30,60,.6);border:1px solid rgba(56,189,248,.15);border-radius:3px;color:#a5edff;font-size:12px">
-          <input data-sk="label" data-field="${l.linkId} 第${si+1}行点位名称" data-required="true" maxlength="32" title="格式：厂区名-设备名（如 BY-ESD01），前缀决定厂区分组，最长32个字符" value="${s.label||''}" placeholder="厂区名-设备名，如 BY-ESD01" style="flex:6 1 0;min-width:140px;padding:3px 6px;background:rgba(0,30,60,.6);border:1px solid rgba(56,189,248,.15);border-radius:3px;color:#a5edff;font-size:12px">
-          <input data-sk="deviceId" data-field="${l.linkId} 第${si+1}行通道ID" data-required="true" maxlength="32" title="全项目唯一，不可与其他通道重名；建议 ESD-01 这类格式，最长32个字符" value="${s.deviceId||''}" placeholder="如 ESD-01，全项目不重名" style="flex:4 1 0;min-width:110px;padding:3px 6px;background:rgba(0,30,60,.6);border:1px solid rgba(56,189,248,.15);border-radius:3px;color:#a5edff;font-size:12px">
+          <span style="flex:6 1 0;min-width:140px;display:flex;align-items:center;gap:3px">
+            <select data-sk="labelArea" title="点位所属厂区编码，来自「厂区管理」；选（无厂区）则点位名称不拼前缀" style="flex:2.2 1 0;min-width:74px;padding:3px 2px;background:#0a1e33;border:1px solid rgba(56,189,248,.15);border-radius:3px;color:#a5edff;font-size:12px">${areaOptionsHtml(splitPointLabel(s.label).area)}</select>
+            <span class="labelDash" style="color:#5f7691;font-size:12px;${splitPointLabel(s.label).area?'':'display:none'}">-</span>
+            <input data-sk="labelDevice" data-field="${l.linkId} 第${si+1}行点位名称" data-required="true" maxlength="${32 - splitPointLabel(s.label).area.length}" title="设备名，与厂区前缀拼接成完整点位名称（如 BY-ESD01），拼接后最长32个字符" value="${splitPointLabel(s.label).device}" placeholder="设备名，如 ESD01" style="flex:3.8 1 0;min-width:60px;padding:3px 6px;background:rgba(0,30,60,.6);border:1px solid rgba(56,189,248,.15);border-radius:3px;color:#a5edff;font-size:12px">
+          </span>
+          <input data-sk="deviceId" data-field="${l.linkId} 第${si+1}行通道ID" data-required="true" maxlength="32" title="通道编号，所有链路不可重复，重复会导致数据互相覆盖；建议 ESD-01 这类格式，最长32个字符" value="${s.deviceId||''}" placeholder="如 ESD-01，编号不可重复" style="flex:4 1 0;min-width:110px;padding:3px 6px;background:rgba(0,30,60,.6);border:1px solid rgba(56,189,248,.15);border-radius:3px;color:#a5edff;font-size:12px">
           <label style="color:#a5edff;font-size:11px;display:flex;align-items:center;gap:3px"><input type="checkbox" class="indChk" ${s.levels?'checked':''}> 独立阈值</label>
           <span class="lvSet" style="${s.levels?'':'display:none'};display:${s.levels?'flex':'none'};align-items:center;gap:3px">
             <input type="number" data-lv="t1" data-field="${l.linkId} 第${si+1}行一级独立阈值" data-digits="4" data-required="true" ${s.levels?'':'disabled'} title="一级(黄)：1～3000V，最多4位数字" min="1" max="3000" step="1" value="${s.levels?s.levels.level1:gl.level1}" style="width:56px;padding:3px 4px;background:rgba(0,30,60,.6);border:1px solid rgba(251,191,36,.4);border-radius:3px;color:#fbbf24;font-size:12px">
@@ -195,6 +222,17 @@ export function renderConfigLinks(links){
       </div>
     </div>`;
   }).join('');
+
+  // 厂区下拉切换：「-」分隔符显隐与设备名长度上限联动
+  list.querySelectorAll('[data-sk="labelArea"]').forEach(sel => {
+    sel.onchange = () => {
+      const row = sel.closest('.cfg-slave');
+      const dash = row && row.querySelector('.labelDash');
+      const dev = row && row.querySelector('[data-sk="labelDevice"]');
+      if(dash) dash.style.display = sel.value ? '' : 'none';
+      if(dev) dev.maxLength = 32 - sel.value.length;
+    };
+  });
 
   // 独立阈值勾选：展开/收起三个阈值输入框
   list.querySelectorAll('.indChk').forEach(chk => {
@@ -261,6 +299,7 @@ export function renderConfigLinks(links){
         // 保留 DOM 不编辑的模拟演示字段
         const os = oldSlaves.find(o => o.deviceId === sl.deviceId && String(o.slave) === String(sl.slave));
         if(os) ['mockBase','mockAmp','mockOffline'].forEach(k => { if(os[k] != null) sl[k] = os[k]; });
+        joinPointLabel(sl);
         return sl;
       });
     });
@@ -344,7 +383,7 @@ export function renderConfigLinks(links){
 // ---------- 厂区管理（点位名称前缀 → 厂区显示名） ----------
 function areaRowHtml(a){
   return `<div class="area-row" style="display:flex;gap:6px;align-items:center">
-    <input class="areaPrefix" maxlength="16" placeholder="前缀，如 BY-" title="点位名称前缀，最长16个字符" value="${a.prefix||''}" style="width:130px;padding:4px 6px;background:rgba(0,30,60,.6);border:1px solid rgba(56,189,248,.15);border-radius:3px;color:#a5edff;font-size:12px">
+    <input class="areaPrefix" maxlength="16" placeholder="厂区编码，如 BY-" title="厂区编码（点位名称前缀），最长16个字符" value="${a.prefix||''}" style="width:130px;padding:4px 6px;background:rgba(0,30,60,.6);border:1px solid rgba(56,189,248,.15);border-radius:3px;color:#a5edff;font-size:12px">
     <span style="color:#5f7691;font-size:11px">→</span>
     <input class="areaName" maxlength="16" placeholder="厂区显示名，如 白云厂" title="大屏柱状图上的显示名，最长16个字符" value="${a.name||''}" style="flex:1;min-width:110px;padding:4px 6px;background:rgba(0,30,60,.6);border:1px solid rgba(56,189,248,.15);border-radius:3px;color:#a5edff;font-size:12px">
     <button class="areaDel" title="删除该厂区" style="padding:3px 10px;background:rgba(251,113,133,.1);border:1px solid rgba(251,113,133,.35);border-radius:4px;color:#fb7185;cursor:pointer;font-size:11px">删除</button>
@@ -372,12 +411,12 @@ function saveAreas(){
     // 整行留空：视为未填写的占位行，保存时直接丢弃
     if(!prefix && !name) continue;
     if(!prefix || !name){
-      $('areaHint').textContent = '前缀和厂区名称需要同时填写';
+      $('areaHint').textContent = '厂区编码和厂区名称需要同时填写';
       (prefix ? nEl : pEl).focus();
       return;
     }
     if(seen.has(prefix)){
-      $('areaHint').textContent = `厂区前缀重复：${prefix}`;
+      $('areaHint').textContent = `厂区编码重复：${prefix}`;
       pEl.focus();
       return;
     }
@@ -389,6 +428,13 @@ function saveAreas(){
   api.setAreas(areas);
   if(state.cfgCurrent) state.cfgCurrent.areas = areas;
   if(window.currentConfig) window.currentConfig.areas = areas;
+  // 配置弹窗若已打开，就地刷新点位行的厂区下拉，保留未保存输入
+  document.querySelectorAll('[data-sk="labelArea"]').forEach(sel => {
+    const cur = sel.value;
+    sel.innerHTML = areaOptionsHtml(cur);
+    if(sel.value !== cur) sel.value = '';
+    sel.dispatchEvent(new Event('change'));
+  });
   drawFactoryBar();
   closeAreaModal();
 }
@@ -465,7 +511,7 @@ export function initConfigModal(){
       for(const row of rows){
         const fields = [
           { key:'slave',    name:'从站地址', el: row.querySelector('[data-sk="slave"]') },
-          { key:'label',    name:'点位名称', el: row.querySelector('[data-sk="label"]') },
+          { key:'labelDevice', name:'点位名称', el: row.querySelector('[data-sk="labelDevice"]') },
           { key:'deviceId', name:'通道ID',   el: row.querySelector('[data-sk="deviceId"]') }
         ];
         const missing = fields.find(f => !f.el.value.trim());
@@ -513,6 +559,7 @@ export function initConfigModal(){
         const sl = {};
         s.querySelectorAll('[data-sk]').forEach(i => sl[i.dataset.sk] = i.type==='checkbox' ? i.checked : (i.type==='number'?parseInt(i.value,10):i.value));
         delete sl.hasLevels;  // 清理旧版字段
+        joinPointLabel(sl);   // 厂区前缀 + 设备名 → 完整点位名称
         // 勾选独立阈值：生成 levels 对象覆盖全局（主进程 levelsFor 读取）
         if(s.querySelector('.indChk') && s.querySelector('.indChk').checked){
           const gv = k => parseInt(s.querySelector(`[data-lv="${k}"]`).value, 10);
