@@ -340,8 +340,10 @@ function saveAreas(){
     const pEl = row.querySelector('.areaPrefix');
     const nEl = row.querySelector('.areaName');
     const prefix = pEl.value.trim(), name = nEl.value.trim();
+    // 整行留空：视为未填写的占位行，保存时直接丢弃
+    if(!prefix && !name) continue;
     if(!prefix || !name){
-      $('areaHint').textContent = '前缀和厂区名称都不能为空';
+      $('areaHint').textContent = '前缀和厂区名称需要同时填写';
       (prefix ? nEl : pEl).focus();
       return;
     }
