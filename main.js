@@ -408,13 +408,21 @@ function flushRender() {
   dirty = false;
   
   // 构造快照
+  // 停用链路的点位仍在大屏与离线表里展示，但按“离线”上报（waiting:false），
+  // 否则没有设备实例会被当成“尚未读到”而长期停留在“正在连接点位”
+  const enabledLinks = new Set(config.links.filter(l => l.enabled).map(l => l.linkId));
   const snapshot = allSlaves(config).map(meta => {
     const st = devices.get(meta.deviceId);
-    return st || {
+    const on = enabledLinks.has(meta.linkId);
+    if(st && on) return st;
+    if(st) return Object.assign({}, st, {
+      online: false, value: null, temperature: null, humidity: null, waiting: false
+    });
+    return {
       deviceId: meta.deviceId, label: meta.label,
       linkId: meta.linkId, host: meta.host, port: meta.port, slave: meta.slave,
       value: null, temperature: null, humidity: null, raw: null,
-      grade: 0, gradeName: '', color: '#3a4a5a', online: false, waiting: true
+      grade: 0, gradeName: '', color: '#3a4a5a', online: false, waiting: on
     };
   });
   

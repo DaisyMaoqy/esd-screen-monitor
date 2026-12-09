@@ -236,10 +236,41 @@ export function renderConfigLinks(links){
     };
   });
 
+  // 重渲染前把界面上未保存的修改同步回内存：新增/删除从站会整卡重绘，
+  // 若不先同步，链路级的停用状态、IP/端口、模拟模式等会被已保存值覆盖
+  function syncLinksFromDom(){
+    const listEl = $('cfgLinkList');
+    if(!listEl) return;
+    listEl.querySelectorAll('.cfg-link').forEach(card => {
+      const link = (state.cfgCurrent.links || []).find(x => x.linkId === card.dataset.id);
+      if(!link) return;
+      card.querySelectorAll('[data-lk]').forEach(i => {
+        link[i.dataset.lk] = i.type === 'checkbox' ? i.checked : (i.type === 'number' ? parseInt(i.value, 10) : i.value);
+      });
+      const oldSlaves = link.slaves || [];
+      link.slaves = Array.from(card.querySelectorAll('.cfg-slave')).map(row => {
+        const sl = {};
+        row.querySelectorAll('[data-sk]').forEach(i => {
+          sl[i.dataset.sk] = i.type === 'number' ? parseInt(i.value, 10) : i.value;
+        });
+        const ind = row.querySelector('.indChk');
+        if(ind && ind.checked){
+          const gv = k => parseInt(row.querySelector(`[data-lv="${k}"]`).value, 10);
+          sl.levels = { level1: gv('t1'), level2: gv('t2'), level3: gv('t3') };
+        }
+        // 保留 DOM 不编辑的模拟演示字段
+        const os = oldSlaves.find(o => o.deviceId === sl.deviceId && String(o.slave) === String(sl.slave));
+        if(os) ['mockBase','mockAmp','mockOffline'].forEach(k => { if(os[k] != null) sl[k] = os[k]; });
+        return sl;
+      });
+    });
+  }
+
   // 绑定按钮
   list.querySelectorAll('[data-action]').forEach(btn => {
     btn.onclick = () => {
       const lid = btn.dataset.id;
+      syncLinksFromDom();
       const link = state.cfgCurrent.links.find(x => x.linkId === lid);
       if(!link) return;
       if(btn.dataset.action === 'addSlave'){
