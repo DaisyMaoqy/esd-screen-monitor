@@ -90,6 +90,19 @@ const DEFAULT_CONFIG = {
   beep: true,          // 三级报警时蜂鸣提示
   storagePath: '',     // 自定义数据目录（绝对路径），空值使用默认 ESD-DB
 
+  // 厂区映射：点位名称前缀 → 厂区显示名（按顺序取第一个命中的前缀）
+  // 点位名称按「厂区名-设备名」命名，如 BY-ESD01
+  areas: [
+    { prefix: 'BY-',    name: 'BY' },
+    { prefix: 'CELL-',  name: 'CELL' },
+    { prefix: 'ARRAY-', name: 'ARRAY' },
+    { prefix: 'CF-',    name: 'CF' },
+    { prefix: 'PV-',    name: 'PV' },
+    { prefix: 'DET-',   name: 'DET' },
+    { prefix: 'TEST-',  name: 'TEST' },
+    { prefix: 'RSC-',   name: 'RSC' }
+  ],
+
   // ---------- 链路列表 ----------
   // 每个"串口服务器"算一条 link
   // 一条 link 下面可以挂多个传感器（RS485 总线）
@@ -197,6 +210,20 @@ function allSlaves(cfg) {
   return out;
 }
 
+// 厂区映射清洗：前缀唯一、非空；名称为空时用前缀（去掉末尾的 -）兜底
+function normalizeAreas(list) {
+  const src = Array.isArray(list) ? list : DEFAULT_CONFIG.areas;
+  const out = [], seen = new Set();
+  src.forEach(a => {
+    const prefix = String((a && a.prefix) || '').trim().slice(0, 16);
+    if (!prefix || seen.has(prefix)) return;
+    seen.add(prefix);
+    const name = String((a && a.name) || '').trim().slice(0, 16) || prefix.replace(/-+$/, '');
+    out.push({ prefix, name });
+  });
+  return out.length ? out : DEFAULT_CONFIG.areas.map(a => ({ ...a }));
+}
+
 function normalizeConfig(raw) {
   const src = raw && typeof raw === 'object' ? raw : {};
   const cfg = {
@@ -210,6 +237,7 @@ function normalizeConfig(raw) {
     },
     storagePath: typeof src.storagePath === 'string' && path.isAbsolute(src.storagePath.trim())
       ? path.normalize(src.storagePath.trim()) : '',
+    areas: normalizeAreas(src.areas),
     links: []
   };
   const linksIn = Array.isArray(src.links) && src.links.length ? src.links : DEFAULT_CONFIG.links;
@@ -838,6 +866,13 @@ ipcMain.on('set-config', (e, cfg) => {
 
 ipcMain.on('collect-start', () => startAll(config));
 ipcMain.on('collect-stop', () => stopAll());
+
+// 仅更新厂区映射：不影响采集链路，无需重启采集
+ipcMain.on('set-areas', (e, areas) => {
+  config.areas = normalizeAreas(areas);
+  saveConfig();
+  sendToWindow('config', config);
+});
 
 // 历史查询（点位详情 + 历史回放）
 ipcMain.handle('query-history', (e, { deviceId, startTs, endTs, limit }) => {

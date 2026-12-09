@@ -1,0 +1,25 @@
+<!-- ========== 厂区管理弹窗（点位名称前缀 → 厂区显示名） ========== -->
+<div class="modal-mask" id="areaModal">
+  <div class="modal" style="width:600px;max-width:92vw;max-height:80vh">
+    <div class="modal-head">
+      <div>
+        <div class="modal-title">🏭 厂区管理</div>
+        <div class="modal-sub">点位名称前缀 → 厂区显示名</div>
+      </div>
+      <button class="modal-close" id="areaClose">✕</button>
+    </div>
+    <div class="modal-body" style="display:flex;flex-direction:column;gap:12px;padding:18px 22px">
+      <div style="color:#7fa8d4;font-size:11px;line-height:1.7">
+        点位名称按「厂区名-设备名」命名（如 <span style="color:#a5edff">BY-ESD01</span>）。系统按下面列表的顺序取<b style="color:#a5edff">第一个命中</b>的前缀归入对应厂区，都不命中归入「其他」。<br>
+        厂区配置独立保存、立即生效，不影响配置弹窗里尚未保存的链路修改。
+      </div>
+      <div id="areaList" style="display:flex;flex-direction:column;gap:8px;overflow-y:auto;max-height:44vh;padding-right:2px"></div>
+      <button id="areaAdd" style="align-self:flex-start;padding:4px 12px;background:rgba(56,189,248,.08);border:1px dashed rgba(56,189,248,.25);border-radius:3px;color:#7fa8d4;cursor:pointer;font-size:11px">＋ 添加厂区</button>
+      <div style="display:flex;gap:10px;align-items:center;justify-content:flex-end;padding-top:10px;border-top:1px solid rgba(56,189,248,.12)">
+        <span id="areaHint" role="status" style="margin-right:auto;font-size:11px;color:#fb7185;line-height:1.4"></span>
+        <button id="areaCancel" style="padding:8px 18px;background:rgba(0,30,60,.6);border:1px solid rgba(56,189,248,.2);border-radius:4px;color:#7fa8d4;cursor:pointer;font-size:12px">取消</button>
+        <button id="areaSave" style="padding:8px 22px;background:linear-gradient(135deg,rgba(34,211,238,.85),rgba(14,165,233,.85));border:none;border-radius:4px;color:#001e3c;cursor:pointer;font-weight:600;font-size:12px">💾 保存</button>
+      </div>
+    </div>
+  </div>
+</div>

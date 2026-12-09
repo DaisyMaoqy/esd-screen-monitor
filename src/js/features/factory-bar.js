@@ -28,17 +28,33 @@ export function drawFactoryBar(){
     ctx.fillText('等待采集启动...', W/2, H/2); return;
   }
 
-  // 分组
+  // 分组：按「厂区管理」配置的前缀匹配（取第一个命中），未命中归「其他」
+  // 配置未加载时退化为「-」前的前缀，避免首屏空窗
+  const areas = (window.currentConfig && Array.isArray(window.currentConfig.areas))
+    ? window.currentConfig.areas.filter(a => a && a.prefix) : [];
   const groups = new Map();
-  const prefixes = ['BY-','CELL-','ARRAY-','CF-','PV-','DET-','TEST-','RSC-'];
   state.currentDevices.forEach(d => {
     const lbl = d.label || d.deviceId || '?';
-    let key = '其他';
-    for(const p of prefixes){ if(lbl.startsWith(p)){ key = p.replace('-',''); break; } }
+    let key = '';
+    if(areas.length){
+      for(const a of areas){ if(lbl.startsWith(a.prefix)){ key = a.name || a.prefix; break; } }
+      if(!key) key = '其他';
+    } else {
+      const i = lbl.indexOf('-');
+      key = i > 0 ? lbl.slice(0, i) : '其他';
+    }
     if(!groups.has(key)) groups.set(key, []);
     groups.get(key).push(d);
   });
   const names = [...groups.keys()];
+  // 按厂区管理的配置顺序排列，未配置的（含「其他」）排在后面
+  if(areas.length){
+    const order = areas.map(a => a.name || a.prefix);
+    names.sort((x, y) => {
+      const ix = order.indexOf(x), iy = order.indexOf(y);
+      return (ix < 0 ? 1e6 : ix) - (iy < 0 ? 1e6 : iy);
+    });
+  }
 
   // 每厂区聚合：a=当前最高电压(所有点位当前电压绝对值的最大值) b=近2分钟峰值(所有点位近2分钟电压绝对值的最大值)
   // 多点位厂区用“台数 + 当前报警点位数”表达规模与严重程度，避免单根柱子被误解为厂区整体电压

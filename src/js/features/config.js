@@ -3,6 +3,7 @@ import { $ } from '../core/dom.js';
 import { api } from '../core/api.js';
 import { showToast } from '../core/toast.js';
 import { playBuzzPattern, updateBuzzerBtn } from './buzzer.js';
+import { drawFactoryBar } from './factory-bar.js';
 
 export function cfgFieldLabel(el){ return el.dataset.field || '该字段'; }
 
@@ -180,8 +181,8 @@ export function renderConfigLinks(links){
         <div class="cfg-slave" data-idx="${si}" style="display:flex;gap:6px;align-items:center;margin-bottom:6px;flex-wrap:wrap">
           <span style="color:#5f7691;font-size:11px;min-width:36px">从站</span>
           <input type="number" data-sk="slave" data-field="${l.linkId} 第${si+1}行从站地址" data-digits="3" data-required="true" title="1～247，最多3位数字" min="1" max="247" step="1" value="${s.slave||1}" style="width:50px;padding:3px 6px;background:rgba(0,30,60,.6);border:1px solid rgba(56,189,248,.15);border-radius:3px;color:#a5edff;font-size:12px">
-          <input data-sk="label" data-field="${l.linkId} 第${si+1}行点位名称" data-required="true" maxlength="32" title="最长32个字符" value="${s.label||''}" placeholder="点位名称（≤32字符）" style="flex:1;min-width:80px;padding:3px 6px;background:rgba(0,30,60,.6);border:1px solid rgba(56,189,248,.15);border-radius:3px;color:#a5edff;font-size:12px">
-          <input data-sk="deviceId" data-field="${l.linkId} 第${si+1}行通道ID" data-required="true" maxlength="32" title="最长32个字符" value="${s.deviceId||''}" placeholder="通道ID（≤32字符）" style="width:96px;padding:3px 6px;background:rgba(0,30,60,.6);border:1px solid rgba(56,189,248,.15);border-radius:3px;color:#a5edff;font-size:12px">
+          <input data-sk="label" data-field="${l.linkId} 第${si+1}行点位名称" data-required="true" maxlength="32" title="格式：厂区名-设备名（如 BY-ESD01），前缀决定厂区分组，最长32个字符" value="${s.label||''}" placeholder="厂区名-设备名，如 BY-ESD01" style="flex:6 1 0;min-width:140px;padding:3px 6px;background:rgba(0,30,60,.6);border:1px solid rgba(56,189,248,.15);border-radius:3px;color:#a5edff;font-size:12px">
+          <input data-sk="deviceId" data-field="${l.linkId} 第${si+1}行通道ID" data-required="true" maxlength="32" title="全项目唯一，不可与其他通道重名；建议 ESD-01 这类格式，最长32个字符" value="${s.deviceId||''}" placeholder="如 ESD-01，全项目不重名" style="flex:4 1 0;min-width:110px;padding:3px 6px;background:rgba(0,30,60,.6);border:1px solid rgba(56,189,248,.15);border-radius:3px;color:#a5edff;font-size:12px">
           <label style="color:#a5edff;font-size:11px;display:flex;align-items:center;gap:3px"><input type="checkbox" class="indChk" ${s.levels?'checked':''}> 独立阈值</label>
           <span class="lvSet" style="${s.levels?'':'display:none'};display:${s.levels?'flex':'none'};align-items:center;gap:3px">
             <input type="number" data-lv="t1" data-field="${l.linkId} 第${si+1}行一级独立阈值" data-digits="4" data-required="true" ${s.levels?'':'disabled'} title="一级(黄)：1～3000V，最多4位数字" min="1" max="3000" step="1" value="${s.levels?s.levels.level1:gl.level1}" style="width:56px;padding:3px 4px;background:rgba(0,30,60,.6);border:1px solid rgba(251,191,36,.4);border-radius:3px;color:#fbbf24;font-size:12px">
@@ -311,6 +312,56 @@ export function renderConfigLinks(links){
   });
 }
 
+// ---------- 厂区管理（点位名称前缀 → 厂区显示名） ----------
+function areaRowHtml(a){
+  return `<div class="area-row" style="display:flex;gap:6px;align-items:center">
+    <input class="areaPrefix" maxlength="16" placeholder="前缀，如 BY-" title="点位名称前缀，最长16个字符" value="${a.prefix||''}" style="width:130px;padding:4px 6px;background:rgba(0,30,60,.6);border:1px solid rgba(56,189,248,.15);border-radius:3px;color:#a5edff;font-size:12px">
+    <span style="color:#5f7691;font-size:11px">→</span>
+    <input class="areaName" maxlength="16" placeholder="厂区显示名，如 白云厂" title="大屏柱状图上的显示名，最长16个字符" value="${a.name||''}" style="flex:1;min-width:110px;padding:4px 6px;background:rgba(0,30,60,.6);border:1px solid rgba(56,189,248,.15);border-radius:3px;color:#a5edff;font-size:12px">
+    <button class="areaDel" title="删除该厂区" style="padding:3px 10px;background:rgba(251,113,133,.1);border:1px solid rgba(251,113,133,.35);border-radius:4px;color:#fb7185;cursor:pointer;font-size:11px">删除</button>
+  </div>`;
+}
+
+export function openAreaModal(){
+  const areas = (state.cfgCurrent && state.cfgCurrent.areas && state.cfgCurrent.areas.length)
+    ? state.cfgCurrent.areas
+    : ((window.currentConfig && window.currentConfig.areas) || []);
+  $('areaList').innerHTML = areas.map(areaRowHtml).join('');
+  $('areaHint').textContent = '';
+  $('areaModal').classList.add('show');
+}
+
+function closeAreaModal(){ $('areaModal').classList.remove('show'); }
+
+function saveAreas(){
+  const rows = Array.from($('areaList').querySelectorAll('.area-row'));
+  const areas = [], seen = new Set();
+  for(const row of rows){
+    const pEl = row.querySelector('.areaPrefix');
+    const nEl = row.querySelector('.areaName');
+    const prefix = pEl.value.trim(), name = nEl.value.trim();
+    if(!prefix || !name){
+      $('areaHint').textContent = '前缀和厂区名称都不能为空';
+      (prefix ? nEl : pEl).focus();
+      return;
+    }
+    if(seen.has(prefix)){
+      $('areaHint').textContent = `厂区前缀重复：${prefix}`;
+      pEl.focus();
+      return;
+    }
+    seen.add(prefix);
+    areas.push({ prefix, name });
+  }
+  if(!areas.length){ $('areaHint').textContent = '至少保留一个厂区'; return; }
+  // 仅更新厂区映射，不重启采集
+  api.setAreas(areas);
+  if(state.cfgCurrent) state.cfgCurrent.areas = areas;
+  if(window.currentConfig) window.currentConfig.areas = areas;
+  drawFactoryBar();
+  closeAreaModal();
+}
+
 // 配置弹窗事件接线：输入限制/校验、打开关闭、新增链路、保存、恢复默认、试听
 export function initConfigModal(){
   // Windows 下偶发：窗口从后台被点击时，首次点击可能只激活窗口而不给输入框光标
@@ -354,6 +405,22 @@ export function initConfigModal(){
 
   $('cfgClose').onclick = closeConfig;
   $('configModal').onclick = e => { if(e.target.id === 'configModal') closeConfig(); };
+
+  // 厂区管理弹窗
+  $('cfgAreas').onclick = openAreaModal;
+  $('areaClose').onclick = closeAreaModal;
+  $('areaCancel').onclick = closeAreaModal;
+  $('areaModal').onclick = e => { if(e.target.id === 'areaModal') closeAreaModal(); };
+  $('areaAdd').onclick = () => {
+    $('areaList').insertAdjacentHTML('beforeend', areaRowHtml({ prefix: '', name: '' }));
+    const last = $('areaList').lastElementChild;
+    if(last) last.querySelector('.areaPrefix').focus();
+  };
+  $('areaList').addEventListener('click', e => {
+    const btn = e.target.closest('.areaDel');
+    if(btn) btn.closest('.area-row').remove();
+  });
+  $('areaSave').onclick = saveAreas;
 
   $('cfgAddLink').onclick = () => {
     // 校验：最新链路（列表顶部）的点位信息未填完整时，禁止继续新增
