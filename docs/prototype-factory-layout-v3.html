@@ -1,0 +1,1254 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>静电监控大屏 · 厂区改版原型 v3（链路切换 / 曲线对比 / 报警筛选 / 在线率）</title>
+<style>
+  :root{
+    --bg:#0c2237; --bg2:#12324e; --panel:rgba(20,54,86,.86); --line:rgba(84,203,255,.24);
+    --cyan:#38ddf5; --text:#c8f5ff; --sub:#9dc4e8; --dim:#7f9cbb;
+    --green:#3ee0a6; --yellow:#fbc63c; --orange:#fca04f; --red:#fb8296; --gray:#7c8fa5;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    background:radial-gradient(1200px 600px at 50% -10%,#1b4c72,#0a1e33 70%);
+    color:var(--text);font-family:"Microsoft YaHei","PingFang SC",sans-serif;
+    padding:22px 26px 60px;
+  }
+  h1{font-size:17px;font-weight:600;letter-spacing:.5px}
+  h1 span{color:var(--sub);font-size:12px;font-weight:400;margin-left:10px}
+  .tabs{display:flex;gap:8px;margin:16px 0 14px}
+  .tab{
+    padding:7px 16px;border-radius:6px;font-size:12.5px;cursor:pointer;
+    background:rgba(56,189,248,.12);border:1px solid var(--line);color:var(--sub);
+  }
+  .tab.on{background:linear-gradient(135deg,rgba(34,211,238,.9),rgba(14,165,233,.9));color:#001e3c;font-weight:600;border-color:transparent}
+  .page{display:none}
+  .page.on{display:block}
+
+  /* ---------- 16:9 画布 ---------- */
+  .screen{
+    width:100%;max-width:1500px;aspect-ratio:16/9;background:
+      linear-gradient(180deg,rgba(26,66,102,.62),rgba(12,34,54,.72));
+    border:1px solid var(--line);border-radius:10px;padding:12px;
+    display:flex;flex-direction:column;gap:10px;position:relative;overflow:hidden;
+  }
+  /* 顶栏 */
+  .topbar{display:flex;align-items:center;justify-content:space-between;padding:0 4px 2px}
+  .topbar .t{font-size:16px;font-weight:600;letter-spacing:2px;color:#d9f6ff;text-shadow:0 0 18px rgba(34,211,238,.45)}
+  .topbar .r{display:flex;gap:8px;align-items:center;font-size:11px;color:var(--sub)}
+  .pill{padding:3px 10px;border:1px solid var(--line);border-radius:20px;background:rgba(56,189,248,.12)}
+  .pill.live b{color:var(--green)}
+
+  /* 主体三列 */
+  .main{flex:1;display:grid;grid-template-columns:196px 1fr 322px;gap:10px;min-height:0}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:8px;display:flex;flex-direction:column;min-height:0;position:relative}
+  .ph{display:flex;align-items:center;justify-content:space-between;padding:7px 10px;border-bottom:1px solid rgba(56,189,248,.2)}
+  .pt{font-size:12px;font-weight:600;color:#cfeeff;display:flex;align-items:center;gap:6px}
+  .pt::before{content:"";width:3px;height:12px;border-radius:2px;background:linear-gradient(180deg,#67e8f9,#0284c7)}
+  .ph small{font-size:10px;color:var(--dim)}
+  .pb{flex:1;min-height:0;padding:8px;overflow:hidden}
+
+  /* 左侧 KPI（保持现状） */
+  .kpi-2{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+  .kpi{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:5px 3px 4px;background:none;border:none;position:relative}
+  .ki{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;color:#38ddf5;
+    border:1.5px solid currentColor;
+    background:radial-gradient(circle,rgba(56,189,248,.2),transparent 70%);
+    box-shadow:0 0 10px rgba(56,189,248,.32),inset 0 0 8px rgba(56,189,248,.26)}
+  .ki svg{width:16px;height:16px}
+  .kpi b{display:block;font-size:17px;font-weight:800;line-height:1.2}
+  .kpi em{font-style:normal;font-size:9.5px;color:var(--sub)}
+  .kpi.b b{color:var(--cyan)} .kpi.g b{color:var(--green)}
+  .kpi.y b{color:var(--yellow)} .kpi.o b{color:var(--orange)} .kpi.r b{color:var(--red)} .kpi.d b{color:var(--gray)}
+  .kpi.b .ki{color:#38ddf5;box-shadow:0 0 10px rgba(56,189,248,.35),inset 0 0 8px rgba(56,189,248,.3)}
+  .kpi.g .ki{color:#3ee0a6;box-shadow:0 0 10px rgba(62,224,166,.35),inset 0 0 8px rgba(62,224,166,.28)}
+  .kpi.y .ki{color:#fbc63c;box-shadow:0 0 10px rgba(251,198,60,.35),inset 0 0 8px rgba(251,198,60,.28)}
+  .kpi.o .ki{color:#fca04f;box-shadow:0 0 10px rgba(252,160,79,.35),inset 0 0 8px rgba(252,160,79,.28)}
+  .kpi.r .ki{color:#fb8296;box-shadow:0 0 10px rgba(251,130,150,.35),inset 0 0 8px rgba(251,130,150,.28)}
+  .kpi.d .ki{color:#94a3b8;box-shadow:0 0 10px rgba(148,163,184,.28),inset 0 0 8px rgba(148,163,184,.22)}
+  .gls{margin-top:8px;font-size:10px;color:var(--sub)}
+  .gls .bar{height:6px;border-radius:4px;background:rgba(56,189,248,.2);margin:4px 0;overflow:hidden}
+  .gls .bar i{display:block;height:100%;width:83%;background:linear-gradient(90deg,#22d3ee,#34d399)}
+
+  /* 中列：厂区卡片墙（超出后鼠标滚轮滚动） */
+  .grid-area{height:100%;overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;scrollbar-color:rgba(56,189,248,.35) transparent}
+  .grid-area::-webkit-scrollbar{width:6px}
+  .grid-area::-webkit-scrollbar-thumb{background:rgba(56,189,248,.3);border-radius:3px}
+  .grid-area::-webkit-scrollbar-thumb:hover{background:rgba(56,189,248,.55)}
+  .grid-area::-webkit-scrollbar-track{background:transparent}
+  .area-track{display:grid;grid-template-columns:1fr 1fr;gap:8px;align-content:start;padding:2px 2px 3px}
+  .acard{
+    border:1px solid var(--line);border-radius:8px;padding:8px 10px 6px 12px;cursor:pointer;
+    background:linear-gradient(160deg,rgba(56,189,248,.16),rgba(26,62,96,.6));
+    display:flex;flex-direction:column;justify-content:space-between;position:relative;
+    transition:.18s;min-height:78px;
+  }
+  .acard:hover{border-color:rgba(34,211,238,.75);box-shadow:0 0 0 2px rgba(34,211,238,.28),0 8px 26px rgba(0,0,0,.35)}
+  .acard.bad{border-color:rgba(251,113,133,.55);background:linear-gradient(160deg,rgba(251,113,133,.22),rgba(74,28,42,.55))}
+  .ac-head{display:flex;align-items:baseline;gap:7px}
+  .ac-name{font-size:15px;font-weight:700;color:#e6fbff;letter-spacing:.5px}
+  .ac-code{font-size:10px;color:var(--dim);border:1px solid var(--line);border-radius:3px;padding:0 4px}
+  .ac-total{margin-left:auto;font-size:10.5px;color:var(--sub)}
+  .ac-flag{margin-left:auto;font-size:9.5px;font-weight:700;color:#fb7185;white-space:nowrap}
+  .acard.bad::after{content:"";position:absolute;left:0;top:0;border-top:15px solid #fb7185;border-right:15px solid transparent;border-radius:7px 0 0 0}
+  .ac-mid{display:flex;align-items:flex-end;gap:9px;margin-top:4px}
+  /* v2：四数放大，不用百分比 */
+  .ac-nums{display:grid;grid-template-columns:repeat(4,1fr);gap:2px;flex:1;align-items:center;margin-top:2px}
+  .an{text-align:center;position:relative}
+  .an+.an::before{content:"";position:absolute;left:0;top:14%;height:72%;width:1px;background:rgba(56,189,248,.2)}
+  .an b{display:block;font-size:28px;font-weight:800;line-height:1.02;letter-spacing:-1px}
+  .an span{font-size:9px;color:var(--sub);letter-spacing:.5px}
+  .an.t b{color:#a8c7de;font-weight:700}
+  .an.g b{color:var(--green)}
+  .an.r b{color:var(--red)}
+  .an.o b{color:#a9bacd}
+  .an.zero b{color:#63809e}
+  .acard.bad .an.r b{text-shadow:0 0 14px rgba(251,113,133,.55)}
+  .ac-rate{font-size:26px;font-weight:800;line-height:1;color:var(--green);text-shadow:0 0 16px rgba(52,211,153,.35)}
+  .acard.bad .ac-rate{color:var(--yellow);text-shadow:0 0 16px rgba(251,191,36,.3)}
+  .ac-rate i{font-size:12px;font-weight:400;color:var(--sub);font-style:normal;margin-left:1px}
+  .ac-cap{font-size:10px;color:var(--dim);margin-bottom:3px}
+  .seg{height:7px;border-radius:4px;overflow:hidden;display:flex;background:rgba(255,255,255,.1);margin:5px 0 6px}
+  .seg i{height:100%}
+  .seg .n{background:linear-gradient(90deg,#22d3ee,#34d399)}
+  .seg .w{background:var(--yellow)} .seg .a{background:var(--red)} .seg .o{background:#475569}
+  .ac-foot{display:flex;gap:9px;font-size:10.5px;color:var(--sub);flex-wrap:wrap}
+  .ac-foot b{font-size:12px;margin-right:2px}
+  .c-n b{color:var(--green)} .c-w b{color:var(--yellow)} .c-a b{color:var(--red)} .c-o b{color:var(--gray)}
+  .click-hint{position:absolute;right:9px;bottom:7px;font-size:9.5px;color:rgba(157,196,232,.72)}
+
+  /* 右列：上半对比图 / 下半排行 */
+  .right-col{display:flex;flex-direction:column;gap:10px;min-height:0}
+  .right-col>.panel:nth-child(1){flex:6 1 0}
+  .right-col>.panel:nth-child(2){flex:4 1 0;min-height:0}
+  .bars{display:flex;align-items:flex-end;gap:9px;height:100%;padding:4px 2px 0}
+  .bgroup{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:2px}
+  .bpair{display:flex;align-items:flex-end;gap:2px;height:100%;width:100%;justify-content:center}
+  .bpair i{width:36%;border-radius:2px 2px 0 0;display:block}
+  .bpair .cur{background:linear-gradient(180deg,#67e8f9,#0284c7)}
+  .bpair .peak{background:linear-gradient(180deg,#fdba74,#ea580c)}
+  .bgroup em{font-style:normal;font-size:9.5px;color:var(--sub);white-space:nowrap}
+  .rank{
+    display:flex;flex-direction:column;gap:6px;height:100%;
+    overflow-y:auto;overflow-x:hidden;padding-right:3px;
+    scrollbar-width:thin;scrollbar-color:rgba(56,189,248,.4) transparent;
+    overscroll-behavior:contain;
+  }
+  .rank::-webkit-scrollbar{width:6px}
+  .rank::-webkit-scrollbar-thumb{background:rgba(56,189,248,.4);border-radius:3px}
+  .rank::-webkit-scrollbar-thumb:hover{background:rgba(56,189,248,.65)}
+  .rank::-webkit-scrollbar-track{background:transparent}
+  .rrow{display:grid;grid-template-columns:62px 1fr 42px;gap:6px;align-items:center;font-size:10.5px}
+  .rrow span:first-child{color:#cfeeff}
+  .rbar{height:9px;border-radius:3px;background:rgba(255,255,255,.09);overflow:hidden}
+  .rbar i{display:block;height:100%;border-radius:3px}
+  .rrow em{font-style:normal;text-align:right;color:var(--sub)}
+
+  /* 底部表格 */
+  .bottom{flex:0 0 132px;display:grid;grid-template-columns:2fr 1fr;gap:10px;min-height:0}
+  table{width:100%;border-collapse:collapse;font-size:10.5px}
+  th,td{padding:4px 7px;text-align:left;border-bottom:1px solid rgba(56,189,248,.14);white-space:nowrap}
+  th{color:var(--sub);font-weight:500;background:rgba(56,189,248,.12);font-size:10px}
+  td{color:#d7effc}
+  .tag{padding:0 6px;border-radius:3px;font-size:9.5px}
+  .tag.ok{background:rgba(52,211,153,.15);color:var(--green)}
+  .tag.w{background:rgba(251,191,36,.15);color:var(--yellow)}
+  .tag.a{background:rgba(251,113,133,.15);color:var(--red)}
+  .tag.o{background:rgba(100,116,139,.32);color:#a9bacd}
+
+  /* ---------- 标注 ---------- */
+  .notes{margin-top:14px;display:grid;grid-template-columns:repeat(3,1fr);gap:10px;max-width:1500px}
+  .note{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 12px;font-size:11.5px;line-height:1.75;color:var(--sub)}
+  .note b{color:#d9f6ff;display:block;margin-bottom:3px;font-size:12px}
+  .note u{text-decoration:none;color:var(--cyan)}
+
+  /* ---------- 弹窗页 ---------- */
+  .mask{
+    width:100%;max-width:1500px;aspect-ratio:16/9;border-radius:10px;position:relative;
+    background:rgba(10,30,50,.78);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;
+  }
+  .modal{
+    width:88%;height:88%;background:linear-gradient(180deg,#163c5c,#102c46);
+    border:1px solid rgba(34,211,238,.42);border-radius:10px;display:flex;flex-direction:column;
+    box-shadow:0 26px 70px rgba(0,0,0,.55);overflow:hidden;position:relative;
+  }
+  .mh{display:flex;align-items:center;justify-content:space-between;padding:10px 16px;border-bottom:1px solid rgba(56,189,248,.14)}
+  .mh .t{font-size:14px;font-weight:700;color:#e6fbff;display:flex;align-items:center;gap:8px}
+  .mh .t em{font-style:normal;font-size:10.5px;color:var(--sub);font-weight:400}
+  .mh .x,.dh .x{width:24px;height:24px;border-radius:5px;border:1px solid var(--line);background:rgba(56,189,248,.06);color:var(--sub);display:grid;place-items:center;font-size:12px;cursor:pointer}
+  .mb{flex:1;min-height:0;display:flex;flex-direction:column;gap:9px;padding:11px 14px;overflow:hidden}
+  .mkpis{display:grid;grid-template-columns:repeat(6,1fr);gap:7px}
+  .mk{border:1px solid var(--line);border-radius:6px;padding:7px 10px;background:rgba(56,189,248,.09)}
+  .mk span{font-size:11.5px;color:var(--sub)}
+  .mk b{display:block;font-size:24px;line-height:1.22}
+  .mk.g b{color:var(--green)} .mk.y b{color:var(--yellow)} .mk.r b{color:var(--red)}
+  .mk.d b{color:var(--gray)} .mk.c b{color:var(--cyan)} .mk.o b{color:var(--orange)}
+  .mtbl{flex:1;min-height:0;overflow:hidden;border:1px solid var(--line);border-radius:6px}
+  tr.sel td{background:rgba(34,211,238,.16)}
+
+  /* ---- v2：点位卡片网格（参考图1） ---- */
+  .pgrid{
+    flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;display:flex;flex-direction:column;gap:9px;
+    padding:8px;border:1px solid var(--line);border-radius:6px;
+    background:rgba(20,54,86,.42);
+    scrollbar-width:thin;scrollbar-color:rgba(56,189,248,.4) transparent;overscroll-behavior:contain;
+  }
+  .pgroup{display:flex;flex-direction:column;gap:6px}
+  .pgh{
+    position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:8px;
+    padding:3px 9px;border-radius:4px;
+    background:linear-gradient(90deg,rgba(26,66,100,.98),rgba(20,54,86,.96));
+    border:1px solid var(--line);font-size:10.5px;color:var(--sub);
+  }
+  .pgl{font-weight:700;color:#d9f6ff;letter-spacing:.3px}
+  .pgn{margin-left:auto}
+  .pga{font-weight:700;color:var(--red)}
+  .pgcards{display:grid;grid-template-columns:repeat(5,1fr);gap:7px;align-content:start}
+  .pgrid::-webkit-scrollbar{width:6px}
+  .pgrid::-webkit-scrollbar-thumb{background:rgba(56,189,248,.4);border-radius:3px}
+  .pgrid::-webkit-scrollbar-thumb:hover{background:rgba(56,189,248,.65)}
+  .pgrid::-webkit-scrollbar-track{background:transparent}
+  .pcard{
+    position:relative;border:1px solid rgba(52,211,153,.48);border-radius:5px;
+    background:rgba(11,33,53,.88);
+    padding:5px 8px 4px 11px;cursor:pointer;transition:.18s ease-out;
+    display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;gap:1px 6px;min-width:0;
+  }
+  .pcard::before{content:"";position:absolute;left:0;top:0;bottom:0;width:6px;border-radius:5px 0 0 5px;background:var(--green);transition:width .18s ease-out}
+  .pcard:hover{border-color:rgba(56,189,248,.85);background:rgba(14,42,66,.96);box-shadow:0 0 0 2px rgba(56,189,248,.35),0 4px 14px rgba(0,0,0,.45)}
+  .pcard:hover::before{width:8px}
+  .pcard:hover .pc-val b{transform:scale(1.08);text-shadow:0 0 14px currentColor}
+  .pcard:hover .pc-name{color:#ffffff}
+  .pcard.sel{border-color:rgba(56,189,248,.85);box-shadow:0 0 0 2px rgba(56,189,248,.5),0 4px 14px rgba(0,0,0,.45)}
+  .pcard.y{background:rgba(44,36,12,.92);border-color:rgba(251,191,36,.58)}
+  .pcard.y::before{background:var(--yellow)}
+  .pcard.y:hover{border-color:rgba(251,191,36,.9);box-shadow:0 0 0 2px rgba(251,191,36,.35),0 4px 14px rgba(0,0,0,.45)}
+  .pcard.or{background:rgba(44,26,12,.92);border-color:rgba(251,146,60,.6)}
+  .pcard.or::before{background:var(--orange)}
+  .pcard.or:hover{border-color:rgba(251,146,60,.92);box-shadow:0 0 0 2px rgba(251,146,60,.38),0 4px 14px rgba(0,0,0,.45)}
+  .pcard.a{background:rgba(48,18,26,.92);border-color:rgba(251,113,133,.66)}
+  .pcard.a::before{background:var(--red)}
+  .pcard.a:hover{border-color:rgba(251,113,133,.95);box-shadow:0 0 0 2px rgba(251,113,133,.42),0 4px 14px rgba(0,0,0,.45)}
+  .pcard.o{background:rgba(24,34,44,.92);border-color:rgba(100,116,139,.5);opacity:.96}
+  .pcard.o::before{background:var(--gray)}
+  .pcard.o:hover{border-color:rgba(148,163,184,.82);box-shadow:0 0 0 2px rgba(148,163,184,.28),0 4px 14px rgba(0,0,0,.45)}
+  .pc-name{grid-column:1;font-size:13px;font-weight:700;color:#e6fbff;letter-spacing:.3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:color .18s}
+  .pc-dev{grid-column:2;justify-self:end;min-width:0;font-size:8.5px;color:#8fadc9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:.2px}
+  .pc-time{display:none}
+  .pc-foot{grid-column:1 / -1;display:flex;align-items:center;justify-content:flex-start;gap:5px;margin-top:1px}
+  .pc-tag{font-size:9px;padding:1px 6px;border-radius:3px;font-weight:600}
+  .pc-tag.ok{background:rgba(52,211,153,.24);color:var(--green)}
+  .pc-tag.w{background:rgba(251,191,36,.24);color:var(--yellow)}
+  .pc-tag.a{background:rgba(251,113,133,.26);color:var(--red)}
+  .pc-tag.o{background:rgba(100,116,139,.32);color:#a9bacd}
+  .pc-val{
+    font-size:27px;font-weight:700;color:#c6e4f2;white-space:nowrap;
+    border:none;background:none;padding:0;letter-spacing:0;
+  }
+  .pc-val b{display:inline-block;font-size:27px;font-weight:800;color:#22d3ee;margin-right:1px;letter-spacing:-.5px;transition:transform .18s ease-out,text-shadow .18s}
+  .pcard.a .pc-val b{color:#fb7185}
+  .pcard.or .pc-val b{color:#fca04f}
+  .pcard.y .pc-val b{color:#fbbf24}
+  .pcard.o .pc-val b{color:#b3c3d2}
+  .pcard .pc-val b{color:#3ee0a6}
+  /* 点位详情二级弹窗（复用主界面点位点击的内容） */
+  .dmodal{position:absolute;inset:0;background:rgba(8,26,44,.66);display:none;align-items:center;justify-content:center;z-index:6;border-radius:10px}
+  .dmodal.on{display:flex}
+  .dbox{width:78%;height:53%;min-height:318px;background:linear-gradient(180deg,#17415f,#102c46);border:1px solid rgba(34,211,238,.45);border-radius:9px;display:flex;flex-direction:column;box-shadow:0 26px 60px rgba(0,0,0,.55);overflow:hidden}
+  .dh{display:flex;align-items:center;justify-content:space-between;padding:7px 12px;border-bottom:1px solid rgba(56,189,248,.18)}
+  .dt{font-size:13px;font-weight:700;color:#e6fbff}
+  .dsub{font-size:10.5px;color:var(--sub);margin-left:9px}
+  .dbody{flex:1;min-height:0;display:grid;grid-template-columns:262px 1fr;gap:9px;padding:9px 11px}
+  .gcard,.tcard{border:1px solid var(--line);border-radius:6px;background:rgba(56,189,248,.08);padding:6px 9px;display:flex;flex-direction:column;min-height:0}
+  .gcard{justify-content:space-between}
+  .gcard>svg{flex:1;min-height:92px;max-height:132px;height:auto}
+  .tcard>svg{flex:1;min-height:0;height:auto;margin-top:4px}
+  .gcard .h,.tcard .h{font-size:10.5px;color:var(--sub);display:flex;justify-content:space-between}
+  .gval{font-size:33px;font-weight:800;color:var(--cyan);text-align:center;line-height:1.05;margin-top:-12px;text-shadow:0 0 20px rgba(34,211,238,.4)}
+  .gval i{font-size:24px;font-style:normal;color:var(--sub);margin-left:3px}
+  .glvl{text-align:center;font-size:10px;color:var(--yellow);margin-top:2px}
+  .gorb{display:flex;gap:7px;margin-top:4px}
+  .gorb div{flex:1;border:1px solid var(--line);border-radius:7px;text-align:center;padding:6px 0 5px;font-size:10px;color:var(--sub);background:rgba(56,189,248,.06)}
+  .gorb b{display:block;font-size:20px;font-weight:700;line-height:1.15;color:#eaf9ff}
+  /* ---------- v3 新增 ---------- */
+  /* 中列：厂区 / 链路 切换 */
+  .wall-tabs{display:flex;gap:4px;margin-left:auto;margin-right:10px}
+  .wall-tabs span{padding:1px 10px;border-radius:4px;font-size:10px;color:var(--sub);border:1px solid var(--line);background:rgba(56,189,248,.08);cursor:pointer}
+  .wall-tabs span.on{background:linear-gradient(135deg,rgba(34,211,238,.85),rgba(14,165,233,.85));color:#001e3c;font-weight:700;border-color:transparent}
+  /* 厂区弹窗内页签：点位卡片 / 曲线对比 */
+  .pgtabs{display:flex;gap:6px}
+  .pgtabs span{padding:2px 12px;border-radius:5px;font-size:10.5px;color:var(--sub);border:1px solid var(--line);background:rgba(56,189,248,.08);cursor:pointer}
+  .pgtabs span.on{background:linear-gradient(135deg,rgba(34,211,238,.85),rgba(14,165,233,.85));color:#001e3c;font-weight:700;border-color:transparent}
+  .pgrid.hide{display:none}
+  /* 多点位曲线对比 */
+  .cmp{display:none;flex:1;min-height:0;grid-template-columns:1fr 212px;gap:9px}
+  .cmp.on{display:grid}
+  .cmp-chart{border:1px solid var(--line);border-radius:6px;background:rgba(56,189,248,.06);padding:6px 8px;display:flex;flex-direction:column;min-height:0}
+  .cmp-chart .h{font-size:10.5px;color:var(--sub);display:flex;justify-content:space-between}
+  .cmp-chart>svg{flex:1;min-height:0;height:auto;margin-top:4px}
+  .cmp-legend{border:1px solid var(--line);border-radius:6px;background:rgba(56,189,248,.06);display:flex;flex-direction:column;min-height:0;overflow:hidden}
+  .cl-head{display:flex;align-items:center;justify-content:space-between;padding:7px 9px 4px;font-size:9.5px;color:var(--sub)}
+  .cl-head b{color:#e6fbff;font-size:12px;font-weight:800;margin:0 1px}
+  .cl-head.full b{color:#fb7185}
+  .cl-clear{cursor:pointer;color:#7fc9ea;border-bottom:1px dashed rgba(127,201,234,.6);font-size:9.5px}
+  .cl-clear:hover{color:#bfeaff;border-color:#bfeaff}
+  .cl-search{padding:0 9px 6px}
+  .cl-search input{width:100%;box-sizing:border-box;background:#12324e;border:1px solid var(--line);border-radius:4px;color:var(--text);font-size:9.5px;padding:3px 6px;outline:none;font-family:inherit}
+  .cl-search input:focus{border-color:rgba(56,189,248,.65)}
+  .cl-list{flex:1;min-height:0;overflow-y:auto;padding:0 6px 7px;display:flex;flex-direction:column;gap:1px;scrollbar-width:thin;scrollbar-color:rgba(56,189,248,.4) transparent}
+  .cl-list label{display:grid;grid-template-columns:13px 3px 1fr auto;gap:5px;align-items:center;padding:3px 4px;border-radius:4px;font-size:10px;color:var(--sub);cursor:pointer;border:1px solid transparent}
+  .cl-list label:hover{background:rgba(56,189,248,.1)}
+  .cl-list label.on{background:rgba(56,189,248,.15);border-color:rgba(56,189,248,.34);color:#dff2ff}
+  .cl-list .ck{width:11px;height:11px;border-radius:3px;border:1px solid rgba(120,170,200,.6);position:relative;flex:0 0 auto}
+  .cl-list label.on .ck{background:#38ddf5;border-color:#38ddf5}
+  .cl-list label.on .ck::after{content:"";position:absolute;left:2px;top:3.2px;width:5px;height:2.4px;border-left:2px solid #052b40;border-bottom:2px solid #052b40;transform:rotate(-45deg)}
+  .cl-list i{width:3px;height:15px;border-radius:2px;display:block}
+  .cl-list b{font-weight:600;color:#e6fbff;font-size:10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .cl-list em{font-style:normal;font-size:10px;font-weight:700;white-space:nowrap}
+  .cl-list s{grid-column:2 / 5;text-decoration:none;font-size:8.5px;color:var(--dim);margin-top:-1px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  /* 预警记录页：筛选栏 */
+  .filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:9px 11px;border:1px solid var(--line);border-radius:7px;background:rgba(56,189,248,.07)}
+  .filters .fl{font-size:10.5px;color:var(--sub)}
+  .filters select{background:#12324e;color:var(--text);border:1px solid var(--line);border-radius:5px;font-size:10.5px;padding:3px 7px;outline:none}
+  .chips{display:flex;gap:5px}
+  .chips span{display:inline-flex;align-items:center;gap:5px;padding:2px 9px 2px 10px;border-radius:20px;font-size:10px;border:1px solid var(--line);color:var(--sub);cursor:pointer;background:rgba(56,189,248,.06);user-select:none;transition:background .15s,color .15s,border-color .15s}
+  .chips span i{font-style:normal;font-size:9px;font-weight:700;line-height:1.35;padding:0 4px;border-radius:8px;background:rgba(255,255,255,.08);color:#cfe3f3}
+  .chips span:hover{border-color:rgba(56,189,248,.5)}
+  .chips span.on{font-weight:700}
+  .chips span[data-lvl="all"].on{background:rgba(56,189,248,.28);color:#e6fbff;border-color:rgba(56,189,248,.65)}
+  .chips span[data-lvl="all"].on i{color:#e6fbff}
+  .chips span[data-lvl="1"] i{color:#fbc63c}
+  .chips span[data-lvl="2"] i{color:#fca04f}
+  .chips span[data-lvl="3"] i{color:#fb8296}
+  .chips span[data-lvl="4"] i{color:#94a3b8}
+  .chips span[data-lvl="1"].on{background:rgba(251,198,60,.18);color:#fbc63c;border-color:rgba(251,198,60,.7)}
+  .chips span[data-lvl="1"].on i{background:rgba(251,198,60,.22);color:#fde8b0}
+  .chips span[data-lvl="2"].on{background:rgba(252,160,79,.18);color:#fca04f;border-color:rgba(252,160,79,.7)}
+  .chips span[data-lvl="2"].on i{background:rgba(252,160,79,.22);color:#ffdcbb}
+  .chips span[data-lvl="3"].on{background:rgba(251,130,150,.18);color:#fb8296;border-color:rgba(251,130,150,.7)}
+  .chips span[data-lvl="3"].on i{background:rgba(251,130,150,.22);color:#ffd3da}
+  .chips span[data-lvl="4"].on{background:rgba(148,163,184,.18);color:#a8b8c9;border-color:rgba(148,163,184,.7)}
+  .chips span[data-lvl="4"].on i{background:rgba(148,163,184,.22);color:#dbe6ef}
+  .filters .sp{margin-left:auto;font-size:10px;color:var(--dim)}
+  .filters .exp{padding:3px 10px;border-radius:5px;border:1px solid rgba(56,189,248,.55);background:rgba(56,189,248,.16);color:#bfeaff;font-size:10.5px;cursor:pointer;font-family:inherit}
+  .filters .exp:hover{background:rgba(56,189,248,.3);border-color:rgba(56,189,248,.85);color:#e6fbff}
+  .logwrap{flex:1;min-height:0;display:flex;flex-direction:column;gap:9px}
+  .logtable{flex:1;min-height:0;overflow:auto;border:1px solid var(--line);border-radius:7px;background:rgba(20,54,86,.45)}
+  .logtable th{position:sticky;top:0;z-index:1}
+  .logtable td{color:#d7effc}
+  .pager{display:flex;gap:6px;align-items:center;justify-content:flex-end;font-size:10.5px;color:var(--sub)}
+  .pager b{padding:2px 9px;border:1px solid var(--line);border-radius:4px;color:#d9f6ff;background:rgba(56,189,248,.14);font-weight:600}
+  svg{display:block}
+
+  footer.tip{margin-top:14px;font-size:11.5px;color:var(--dim);max-width:1500px;line-height:1.8}
+</style>
+</head>
+<body>
+
+<h1>静电监控大屏 · 厂区改版原型 <span>v3 · 链路分组切换 / 多点位曲线对比 / 报警记录筛选 / 在线率 · 数据为假数据</span></h1>
+
+<div class="tabs">
+  <div class="tab on" data-page="p1">① 大屏版面</div>
+  <div class="tab" data-page="p2">② 厂区详情弹窗（v3 含曲线对比）</div>
+  <div class="tab" data-page="p3">③ 报警记录弹窗（顶栏独立入口）</div>
+</div>
+
+<!-- ================= 页面1：大屏 ================= -->
+<div class="page on" id="p1">
+  <div class="screen">
+    <div class="topbar">
+      <div class="t">静电监控大屏监测系统</div>
+      <div class="r">
+        <span class="pill live">采集中 <b>●</b></span>
+        <span class="pill">2026-12-10 14:32:08</span>
+        <span class="pill">⚙ 配置</span>
+        <span class="pill">🔗 链路</span>
+        <span class="pill">⚠️ 报警记录</span>
+        <span class="pill">💾 存储</span>
+      </div>
+    </div>
+
+    <div class="main">
+      <!-- 左列：保持现有 KPI -->
+      <section class="panel">
+        <div class="ph"><span class="pt">总览</span></div>
+        <div class="pb">
+          <div class="kpi-2">
+            <div class="kpi b">
+              <span class="ki"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17h10a3.5 3.5 0 0 0 .3-6.98A5.5 5.5 0 0 0 6.6 9.3 4 4 0 0 0 7 17z"/></svg></span>
+              <b>152</b><em>在线</em>
+            </div>
+            <div class="kpi d">
+              <span class="ki"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0V8zM12 17v4"/></svg></span>
+              <b>6</b><em>离线</em>
+            </div>
+            <div class="kpi g">
+              <span class="ki"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.6"/><path d="M12 2.5v2.6M12 18.9v2.6M2.5 12h2.6M18.9 12h2.6"/></svg></span>
+              <b>158</b><em>接入点位</em>
+            </div>
+            <div class="kpi b">
+              <span class="ki"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14.5a6 6 0 0 1 3.2-5.4M20 14.5a6 6 0 0 0-3.2-5.4"/><circle cx="12" cy="16" r="3.6"/><path d="M12 8.5v2.2"/></svg></span>
+              <b>96%</b><em>在线率</em>
+            </div>
+          </div>
+          <div class="gls">在线率<div class="bar"><i style="width:96%;background:linear-gradient(90deg,#22d3ee,#38bdf8)"></i></div>96%</div>
+          <div class="gls">在线点位正常率<div class="bar"><i style="width:91%"></i></div>91%</div>
+          <div class="kpi-2" style="margin-top:9px">
+            <div class="kpi y">
+              <span class="ki"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16h12l-1.6-2.6V10a4.4 4.4 0 1 0-8.8 0v3.4L6 16z"/><path d="M10.4 19a1.8 1.8 0 0 0 3.2 0"/></svg></span>
+              <b>2</b><em>一级报警</em>
+            </div>
+            <div class="kpi o">
+              <span class="ki"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><path d="M12 7.6v4.8l3.1 1.9"/></svg></span>
+              <b>1</b><em>二级报警</em>
+            </div>
+            <div class="kpi r">
+              <span class="ki"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.6 20.8 19H3.2z"/><path d="M12 9.4v4.2M12 16.4v.2"/></svg></span>
+              <b>1</b><em>三级报警</em>
+            </div>
+            <div class="kpi y">
+              <span class="ki"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V5M6.6 10.4 12 5l5.4 5.4"/></svg></span>
+              <b>1230</b><em>峰值(V)</em>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 中列：厂区概览卡片墙（替换原「全点位采样与告警统计」） -->
+      <section class="panel">
+        <div class="ph">
+          <span class="pt">各厂区正常 / 异常概览 <small style="color:#5f7691;font-weight:400;margin-left:6px">点击卡片查看厂区点位</small></span>
+          <span class="wall-tabs" id="wallTabs">
+            <span class="on" data-wall="area">按厂区</span>
+            <span data-wall="line">按链路</span>
+          </span>
+          <small>正常 143 · 异常 9 · 离线 6</small>
+        </div>
+        <div class="pb">
+          <div class="grid-area" id="areaWall">
+            <div class="area-track">
+            <!-- 正常厂区 -->
+            <div class="acard">
+              <div class="ac-head"><span class="ac-name">白云厂</span><span class="ac-code">BY</span></div>
+              <div class="ac-nums">
+                <div class="an t"><b>32</b><span>设备总数</span></div>
+                <div class="an g"><b>30</b><span>正常</span></div>
+                <div class="an r zero"><b>0</b><span>异常</span></div>
+                <div class="an o"><b>2</b><span>离线</span></div>
+              </div>
+              <div class="click-hint">详情 ›</div>
+            </div>
+            <!-- 异常厂区 -->
+            <div class="acard bad">
+              <div class="ac-head"><span class="ac-name">液晶厂</span><span class="ac-code">CELL</span><span class="ac-flag">3 项异常</span></div>
+              <div class="ac-nums">
+                <div class="an t"><b>28</b><span>设备总数</span></div>
+                <div class="an g"><b>23</b><span>正常</span></div>
+                <div class="an r"><b>3</b><span>异常</span></div>
+                <div class="an o"><b>2</b><span>离线</span></div>
+              </div>
+              <div class="click-hint">详情 ›</div>
+            </div>
+
+            <div class="acard">
+              <div class="ac-head"><span class="ac-name">阵列厂</span><span class="ac-code">ARRAY</span></div>
+              <div class="ac-nums">
+                <div class="an t"><b>26</b><span>设备总数</span></div>
+                <div class="an g"><b>26</b><span>正常</span></div>
+                <div class="an r zero"><b>0</b><span>异常</span></div>
+                <div class="an o zero"><b>0</b><span>离线</span></div>
+              </div>
+              <div class="click-hint">详情 ›</div>
+            </div>
+            <div class="acard bad">
+              <div class="ac-head"><span class="ac-name">彩膜厂</span><span class="ac-code">CF</span><span class="ac-flag">3 项异常</span></div>
+              <div class="ac-nums">
+                <div class="an t"><b>22</b><span>设备总数</span></div>
+                <div class="an g"><b>19</b><span>正常</span></div>
+                <div class="an r"><b>3</b><span>异常</span></div>
+                <div class="an o zero"><b>0</b><span>离线</span></div>
+              </div>
+              <div class="click-hint">详情 ›</div>
+            </div>
+
+            <div class="acard">
+              <div class="ac-head"><span class="ac-name">光伏厂</span><span class="ac-code">PV</span></div>
+              <div class="ac-nums">
+                <div class="an t"><b>14</b><span>设备总数</span></div>
+                <div class="an g"><b>13</b><span>正常</span></div>
+                <div class="an r"><b>1</b><span>异常</span></div>
+                <div class="an o zero"><b>0</b><span>离线</span></div>
+              </div>
+              <div class="click-hint">详情 ›</div>
+            </div>
+            <div class="acard">
+              <div class="ac-head"><span class="ac-name">检测厂</span><span class="ac-code">DET</span></div>
+              <div class="ac-nums">
+                <div class="an t"><b>12</b><span>设备总数</span></div>
+                <div class="an g"><b>11</b><span>正常</span></div>
+                <div class="an r zero"><b>0</b><span>异常</span></div>
+                <div class="an o"><b>1</b><span>离线</span></div>
+              </div>
+              <div class="click-hint">详情 ›</div>
+            </div>
+
+            <div class="acard">
+              <div class="ac-head"><span class="ac-name">测试厂</span><span class="ac-code">TEST</span></div>
+              <div class="ac-nums">
+                <div class="an t"><b>10</b><span>设备总数</span></div>
+                <div class="an g"><b>9</b><span>正常</span></div>
+                <div class="an r"><b>1</b><span>异常</span></div>
+                <div class="an o zero"><b>0</b><span>离线</span></div>
+              </div>
+              <div class="click-hint">详情 ›</div>
+            </div>
+            <div class="acard">
+              <div class="ac-head"><span class="ac-name">资源厂</span><span class="ac-code">RSC</span></div>
+              <div class="ac-nums">
+                <div class="an t"><b>8</b><span>设备总数</span></div>
+                <div class="an g"><b>8</b><span>正常</span></div>
+                <div class="an r zero"><b>0</b><span>异常</span></div>
+                <div class="an o zero"><b>0</b><span>离线</span></div>
+              </div>
+              <div class="click-hint">详情 ›</div>
+            </div>
+            <div class="acard">
+              <div class="ac-head"><span class="ac-name">其他</span><span class="ac-code">--</span></div>
+              <div class="ac-nums">
+                <div class="an t"><b>6</b><span>设备总数</span></div>
+                <div class="an g"><b>4</b><span>正常</span></div>
+                <div class="an r"><b>1</b><span>异常</span></div>
+                <div class="an o"><b>1</b><span>离线</span></div>
+              </div>
+              <div class="click-hint">详情 ›</div>
+            </div>
+            </div>
+          </div>
+          <!-- v3：链路视图（同一套卡片，按链路聚合） -->
+          <div class="grid-area" id="lineWall" style="display:none">
+            <div class="area-track">
+              <div class="acard bad">
+                <div class="ac-head"><span class="ac-name">链路 1</span><span class="ac-code">液晶厂·4003</span><span class="ac-flag">3 项异常</span></div>
+                <div class="ac-nums">
+                  <div class="an t"><b>36</b><span>设备总数</span></div>
+                  <div class="an g"><b>32</b><span>正常</span></div>
+                  <div class="an r"><b>3</b><span>异常</span></div>
+                  <div class="an o"><b>1</b><span>离线</span></div>
+                </div>
+                <div class="click-hint">详情 ›</div>
+              </div>
+              <div class="acard">
+                <div class="ac-head"><span class="ac-name">链路 2</span><span class="ac-code">液晶厂·4004</span></div>
+                <div class="ac-nums">
+                  <div class="an t"><b>24</b><span>设备总数</span></div>
+                  <div class="an g"><b>22</b><span>正常</span></div>
+                  <div class="an r zero"><b>1</b><span>异常</span></div>
+                  <div class="an o"><b>1</b><span>离线</span></div>
+                </div>
+                <div class="click-hint">详情 ›</div>
+              </div>
+              <div class="acard">
+                <div class="ac-head"><span class="ac-name">链路 3</span><span class="ac-code">阵列厂·4005</span></div>
+                <div class="ac-nums">
+                  <div class="an t"><b>26</b><span>设备总数</span></div>
+                  <div class="an g"><b>26</b><span>正常</span></div>
+                  <div class="an r zero"><b>0</b><span>异常</span></div>
+                  <div class="an o"><b>0</b><span>离线</span></div>
+                </div>
+                <div class="click-hint">详情 ›</div>
+              </div>
+              <div class="acard bad">
+                <div class="ac-head"><span class="ac-name">链路 4</span><span class="ac-code">彩膜厂·4006</span><span class="ac-flag">2 项异常</span></div>
+                <div class="ac-nums">
+                  <div class="an t"><b>22</b><span>设备总数</span></div>
+                  <div class="an g"><b>19</b><span>正常</span></div>
+                  <div class="an r"><b>2</b><span>异常</span></div>
+                  <div class="an o"><b>1</b><span>离线</span></div>
+                </div>
+                <div class="click-hint">详情 ›</div>
+              </div>
+              <div class="acard bad">
+                <div class="ac-head"><span class="ac-name">链路 5</span><span class="ac-code">光伏厂·4007</span><span class="ac-flag">2 项异常</span></div>
+                <div class="ac-nums">
+                  <div class="an t"><b>26</b><span>设备总数</span></div>
+                  <div class="an g"><b>24</b><span>正常</span></div>
+                  <div class="an r"><b>2</b><span>异常</span></div>
+                  <div class="an o"><b>0</b><span>离线</span></div>
+                </div>
+                <div class="click-hint">详情 ›</div>
+              </div>
+              <div class="acard">
+                <div class="ac-head"><span class="ac-name">链路 6</span><span class="ac-code">检测厂·4008</span></div>
+                <div class="ac-nums">
+                  <div class="an t"><b>24</b><span>设备总数</span></div>
+                  <div class="an g"><b>20</b><span>正常</span></div>
+                  <div class="an r zero"><b>1</b><span>异常</span></div>
+                  <div class="an o"><b>3</b><span>离线</span></div>
+                </div>
+                <div class="click-hint">详情 ›</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 右列：上半对比图（6 份高）+ 下半排行（4 份高） -->
+      <aside class="right-col">
+        <section class="panel">
+          <div class="ph">
+            <span class="pt">各厂区静电值对比</span>
+            <small>当前最高 / 近2分钟峰值</small>
+          </div>
+          <div class="pb">
+            <div class="bars">
+              <div class="bgroup"><div class="bpair"><i class="cur" style="height:38%"></i><i class="peak" style="height:52%"></i></div><em>BY</em></div>
+              <div class="bgroup"><div class="bpair"><i class="cur" style="height:72%"></i><i class="peak" style="height:88%"></i></div><em>CELL</em></div>
+              <div class="bgroup"><div class="bpair"><i class="cur" style="height:26%"></i><i class="peak" style="height:34%"></i></div><em>ARRAY</em></div>
+              <div class="bgroup"><div class="bpair"><i class="cur" style="height:55%"></i><i class="peak" style="height:70%"></i></div><em>CF</em></div>
+              <div class="bgroup"><div class="bpair"><i class="cur" style="height:20%"></i><i class="peak" style="height:28%"></i></div><em>PV</em></div>
+              <div class="bgroup"><div class="bpair"><i class="cur" style="height:44%"></i><i class="peak" style="height:60%"></i></div><em>DET</em></div>
+              <div class="bgroup"><div class="bpair"><i class="cur" style="height:31%"></i><i class="peak" style="height:40%"></i></div><em>TEST</em></div>
+              <div class="bgroup"><div class="bpair"><i class="cur" style="height:18%"></i><i class="peak" style="height:24%"></i></div><em>RSC</em></div>
+            </div>
+          </div>
+        </section>
+        <section class="panel">
+          <div class="ph"><span class="pt">厂区异常排行</span><small>近 1 小时累计异常次数</small></div>
+          <div class="pb">
+            <div class="rank">
+              <div class="rrow"><span>液晶厂</span><div class="rbar"><i style="width:100%;background:linear-gradient(90deg,#fda4af,#fb7185)"></i></div><em>42</em></div>
+              <div class="rrow"><span>彩膜厂</span><div class="rbar"><i style="width:88%;background:linear-gradient(90deg,#fda4af,#fb7185)"></i></div><em>37</em></div>
+              <div class="rrow"><span>光伏厂</span><div class="rbar"><i style="width:43%;background:linear-gradient(90deg,#fdba74,#fb923c)"></i></div><em>18</em></div>
+              <div class="rrow"><span>测试厂</span><div class="rbar"><i style="width:29%;background:linear-gradient(90deg,#fdba74,#fb923c)"></i></div><em>12</em></div>
+              <div class="rrow"><span>其他</span><div class="rbar"><i style="width:21%;background:linear-gradient(90deg,#fde68a,#fbbf24)"></i></div><em>9</em></div>
+              <div class="rrow"><span>白云厂</span><div class="rbar"><i style="width:12%;background:linear-gradient(90deg,#fde68a,#fbbf24)"></i></div><em>5</em></div>
+              <div class="rrow"><span>阵列厂</span><div class="rbar"><i style="width:7%;background:linear-gradient(90deg,#fde68a,#fbbf24)"></i></div><em>3</em></div>
+              <div class="rrow"><span>检测厂</span><div class="rbar"><i style="width:5%;background:linear-gradient(90deg,#fde68a,#fbbf24)"></i></div><em>2</em></div>
+              <div class="rrow"><span>资源厂</span><div class="rbar"><i style="width:0%"></i></div><em>0</em></div>
+            </div>
+          </div>
+        </section>
+      </aside>
+    </div>
+
+    <!-- 底部表格保持现状 -->
+    <div class="bottom">
+      <section class="panel">
+        <div class="ph"><span class="pt">实时点位静电数据</span><small>点击行查看详情</small></div>
+        <div class="pb" style="padding:0;overflow:auto">
+          <table>
+            <thead><tr><th>点位名称</th><th>通道ID</th><th>静电值(V)</th><th>状态</th><th>温度</th><th>湿度</th><th>时间</th></tr></thead>
+            <tbody>
+              <tr><td>CELL-ESD03</td><td>ESD-13</td><td>1230</td><td><span class="tag a">三级报警</span></td><td>26.4</td><td>48</td><td>14:32:05</td></tr>
+              <tr><td>CF-ESD07</td><td>ESD-21</td><td>680</td><td><span class="tag w">二级预警</span></td><td>25.8</td><td>51</td><td>14:32:04</td></tr>
+              <tr><td>BY-ESD01</td><td>ESD-01</td><td>210</td><td><span class="tag ok">正常</span></td><td>24.9</td><td>46</td><td>14:32:04</td></tr>
+              <tr><td>ARRAY-ESD02</td><td>ESD-31</td><td>96</td><td><span class="tag ok">正常</span></td><td>25.1</td><td>47</td><td>14:32:03</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+      <section class="panel">
+        <div class="ph"><span class="pt">实时离线点位</span><small style="color:#ff6273">4</small></div>
+        <div class="pb" style="padding:0;overflow:auto">
+          <table>
+            <thead><tr><th>点位名称</th><th>通道ID</th><th>链路</th><th>最后更新</th></tr></thead>
+            <tbody>
+              <tr><td>CELL-ESD11</td><td>ESD-19</td><td>链路 2</td><td>14:29:51</td></tr>
+              <tr><td>BY-ESD09</td><td>ESD-08</td><td>L3</td><td>14:30:02</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <div class="notes">
+    <div class="note"><b>① 中列「厂区 / 链路卡片墙」</b>每卡只放四个放大数字：<u>设备总数 / 正常 / 异常 / 离线</u>（总数弱化，异常/离线更醒目），不做百分比、不再拆分预警与报警（统一叫「异常」）。有异常的厂区<u>左上角红色三角标</u>+标题行右侧「N 项异常」，整卡描边变红。标题行新增<u>「按厂区 / 按链路」切换</u>：层级是<u>厂区 → 链路（每厂区多条）→ 从站/通道 → 点位</u>，链路卡右上角标注所属厂区+端口；卡片多时鼠标滚轮上下滚动。</div>
+    <div class="note"><b>② 右列上下 6:4</b>「各厂区静电值对比」占 6 份，柱状对比依旧完整（8 个厂区横向排开）；下 4 份是<u>厂区异常排行</u>，按<u>近 1 小时累计异常次数</u>从多到少排序（横条 + 次数，条长按最大值归一）。排行行数多时鼠标滚轮上下滚动，细滚动条 6px。</div>
+    <div class="note"><b>③ 左列补线率 + 点击卡片</b>左列总览新增<u>在线率 96%</u>（在线 ÷ 接入）与在线点位正常率两条细条，区分「在线率」与「正常率」。点卡片进入页面 ② 厂区详情弹窗；弹窗内新增<u>「点位卡片 / 多点位曲线对比」页签</u>。曲线页右侧是<u>本厂区全部 28 个点位</u>的勾选清单：按等级排序（三级→二级→一级→离线→正常）、带搜索框、每行显示等级色条 + 当前值 + 通道/从站，勾选上限 8 条、选中后曲线按序分配颜色并与清单色条一致，支持「清空」。</div>
+  </div>
+</div>
+
+<!-- ================= 页面2：厂区详情弹窗 ================= -->
+<div class="page" id="p2">
+  <div class="mask">
+    <div class="modal">
+      <div class="mh">
+        <div class="t">🏭 液晶厂（CELL）</div>
+        <div class="x">✕</div>
+      </div>
+      <div class="mb">
+        <!-- KPI 行，仿实时监测 tab -->
+        <div class="mkpis">
+          <div class="mk c"><span>点位数</span><b>28</b></div>
+          <div class="mk g"><span>正常</span><b>23</b></div>
+          <div class="mk y"><span>一级预警</span><b>1</b></div>
+          <div class="mk o"><span>二级预警</span><b>1</b></div>
+          <div class="mk r"><span>三级报警</span><b>1</b></div>
+          <div class="mk d"><span>离线</span><b>2</b></div>
+        </div>
+
+        <!-- v3：弹窗内页签 点位卡片 / 多点位曲线对比 -->
+        <div class="pgtabs" id="paneTabs">
+          <span class="on" data-pane="cards">点位卡片</span>
+          <span data-pane="curve">多点位曲线对比</span>
+        </div>
+
+        <!-- 点位卡片网格（v2：按链路分组，每组一行链路标题） -->
+        <div class="pgrid" id="paneCards">
+          <div class="pgroup">
+            <div class="pgh"><span class="pgl">链路 1 · 192.168.1.233:4003</span><span class="pgn">14 个点位</span><span class="pga">4 项异常</span></div>
+            <div class="pgcards">
+          <div class="pcard a sel" title="从站 3 · 温度 26.4℃ · 湿度 48% · 更新 14:32:05">
+            <div class="pc-name">CELL-ESD03</div>
+            <div class="pc-dev">设备 ESD-13</div>
+            <div class="pc-foot"><span class="pc-tag a">三级报警</span><span class="pc-val a">静电压<b>1230</b>V</span></div>
+          </div>
+          <div class="pcard or" title="从站 7 · 温度 25.8℃ · 湿度 51% · 更新 14:32:04">
+            <div class="pc-name">CELL-ESD07</div>
+            <div class="pc-dev">设备 ESD-15</div>
+            <div class="pc-foot"><span class="pc-tag w">二级预警</span><span class="pc-val w">静电压<b>-640</b>V</span></div>
+          </div>
+          <div class="pcard y" title="从站 12 · 温度 25.3℃ · 湿度 49% · 更新 14:32:04">
+            <div class="pc-name">CELL-ESD12</div>
+            <div class="pc-dev">设备 ESD-20</div>
+            <div class="pc-foot"><span class="pc-tag w">一级预警</span><span class="pc-val w">静电压<b>520</b>V</span></div>
+          </div>
+          <div class="pcard" title="从站 1 · 温度 24.9℃ · 湿度 46% · 更新 14:32:04">
+            <div class="pc-name">CELL-ESD01</div>
+            <div class="pc-dev">设备 ESD-11</div>
+            <div class="pc-foot"><span class="pc-tag ok">正常</span><span class="pc-val">静电压<b>180</b>V</span></div>
+          </div>
+          <div class="pcard" title="从站 2 · 温度 25.0℃ · 湿度 47% · 更新 14:32:03">
+            <div class="pc-name">CELL-ESD02</div>
+            <div class="pc-dev">设备 ESD-12</div>
+            <div class="pc-foot"><span class="pc-tag ok">正常</span><span class="pc-val">静电压<b>95</b>V</span></div>
+          </div>
+
+          <div class="pcard" title="从站 5 · 温度 25.2℃ · 湿度 47% · 更新 14:32:03">
+            <div class="pc-name">CELL-ESD05</div>
+            <div class="pc-dev">设备 ESD-14</div>
+            <div class="pc-foot"><span class="pc-tag ok">正常</span><span class="pc-val">静电压<b>230</b>V</span></div>
+          </div>
+          <div class="pcard o" title="从站 11 · 最后更新 14:29:51">
+            <div class="pc-name">CELL-ESD11</div>
+            <div class="pc-dev">设备 ESD-19</div>
+            <div class="pc-foot"><span class="pc-tag o">离线</span><span class="pc-val">静电压<b>--</b></span></div>
+          </div>
+          <div class="pcard" title="从站 4 · 温度 25.1℃ · 湿度 46% · 更新 14:32:03">
+            <div class="pc-name">CELL-ESD04</div>
+            <div class="pc-dev">设备 ESD-16</div>
+            <div class="pc-foot"><span class="pc-tag ok">正常</span><span class="pc-val">静电压<b>120</b>V</span></div>
+          </div>
+          <div class="pcard" title="从站 6 · 温度 24.8℃ · 湿度 45% · 更新 14:32:02">
+            <div class="pc-name">CELL-ESD06</div>
+            <div class="pc-dev">设备 ESD-17</div>
+            <div class="pc-foot"><span class="pc-tag ok">正常</span><span class="pc-val">静电压<b>78</b>V</span></div>
+          </div>
+          <div class="pcard" title="从站 8 · 温度 25.4℃ · 湿度 48% · 更新 14:32:02">
+            <div class="pc-name">CELL-ESD08</div>
+            <div class="pc-dev">设备 ESD-18</div>
+            <div class="pc-foot"><span class="pc-tag ok">正常</span><span class="pc-val">静电压<b>156</b>V</span></div>
+          </div>
+
+          <div class="pcard" title="从站 9 · 温度 25.5℃ · 湿度 49% · 更新 14:32:02">
+            <div class="pc-name">CELL-ESD09</div>
+            <div class="pc-dev">设备 ESD-21</div>
+            <div class="pc-foot"><span class="pc-tag ok">正常</span><span class="pc-val">静电压<b>203</b>V</span></div>
+          </div>
+          <div class="pcard" title="从站 10 · 温度 25.0℃ · 湿度 47% · 更新 14:32:01">
+            <div class="pc-name">CELL-ESD10</div>
+            <div class="pc-dev">设备 ESD-22</div>
+            <div class="pc-foot"><span class="pc-tag ok">正常</span><span class="pc-val">静电压<b>88</b>V</span></div>
+          </div>
+          <div class="pcard" title="从站 13 · 温度 24.7℃ · 湿度 45% · 更新 14:32:01">
+            <div class="pc-name">CELL-ESD13</div>
+            <div class="pc-dev">设备 ESD-23</div>
+            <div class="pc-foot"><span class="pc-tag ok">正常</span><span class="pc-val">静电压<b>145</b>V</span></div>
+          </div>
+          <div class="pcard" title="从站 14 · 温度 24.9℃ · 湿度 46% · 更新 14:32:01">
+            <div class="pc-name">CELL-ESD14</div>
+            <div class="pc-dev">设备 ESD-24</div>
+            <div class="pc-foot"><span class="pc-tag ok">正常</span><span class="pc-val">静电压<b>62</b>V</span></div>
+          </div>
+            </div>
+          </div>
+          <div class="pgroup">
+            <div class="pgh"><span class="pgl">链路 2 · 192.168.1.233:4004</span><span class="pgn">14 个点位</span><span class="pga">1 项异常</span></div>
+            <div class="pgcards">
+          <div class="pcard" title="从站 15 · 温度 25.6℃ · 湿度 50% · 更新 14:32:00">
+            <div class="pc-name">CELL-ESD15</div>
+            <div class="pc-dev">设备 ESD-25</div>
+            <div class="pc-foot"><span class="pc-tag ok">正常</span><span class="pc-val">静电压<b>174</b>V</span></div>
+          </div>
+
+          <div class="pcard" title="从站 16 · 温度 25.3℃ · 湿度 48% · 更新 14:32:00">
+            <div class="pc-name">CELL-ESD16</div>
+            <div class="pc-dev">设备 ESD-26</div>
+            <div class="pc-foot"><span class="pc-tag ok">正常</span><span class="pc-val">静电压<b>210</b>V</span></div>
+          </div>
+          <div class="pcard" title="从站 17 · 温度 24.6℃ · 湿度 44% · 更新 14:32:00">
+            <div class="pc-name">CELL-ESD17</div>
+            <div class="pc-dev">设备 ESD-27</div>
+            <div class="pc-foot"><span class="pc-tag ok">正常</span><span class="pc-val">静电压<b>41</b>V</span></div>
+          </div>
+          <div class="pcard" title="从站 18 · 温度 25.1℃ · 湿度 47% · 更新 14:31:59">
+            <div class="pc-name">CELL-ESD18</div>
+            <div class="pc-dev">设备 ESD-28</div>
+            <div class="pc-foot"><span class="pc-tag ok">正常</span><span class="pc-val">静电压<b>133</b>V</span></div>
+          </div>
+          <div class="pcard o" title="从站 19 · 最后更新 14:30:12">
+            <div class="pc-name">CELL-ESD19</div>
+            <div class="pc-dev">设备 ESD-29</div>
+            <div class="pc-foot"><span class="pc-tag o">离线</span><span class="pc-val">静电压<b>--</b></span></div>
+          </div>
+          <div class="pcard" title="从站 20 · 温度 25.0℃ · 湿度 46% · 更新 14:31:59">
+            <div class="pc-name">CELL-ESD20</div>
+            <div class="pc-dev">设备 ESD-30</div>
+            <div class="pc-foot"><span class="pc-tag ok">正常</span><span class="pc-val">静电压<b>97</b>V</span></div>
+          </div>
+          <div class="pcard" title="从站 21 · 温度 25.2℃ · 湿度 47% · 更新 14:31:58">
+            <div class="pc-name">CELL-ESD21</div>
+            <div class="pc-dev">设备 ESD-31</div>
+            <div class="pc-foot"><span class="pc-tag ok">正常</span><span class="pc-val">静电压<b>112</b>V</span></div>
+          </div>
+          <div class="pcard" title="从站 22 · 温度 25.4℃ · 湿度 48% · 更新 14:31:58">
+            <div class="pc-name">CELL-ESD22</div>
+            <div class="pc-dev">设备 ESD-32</div>
+            <div class="pc-foot"><span class="pc-tag ok">正常</span><span class="pc-val">静电压<b>168</b>V</span></div>
+          </div>
+          <div class="pcard" title="从站 23 · 温度 24.9℃ · 湿度 45% · 更新 14:31:57">
+            <div class="pc-name">CELL-ESD23</div>
+            <div class="pc-dev">设备 ESD-33</div>
+            <div class="pc-foot"><span class="pc-tag ok">正常</span><span class="pc-val">静电压<b>74</b>V</span></div>
+          </div>
+          <div class="pcard" title="从站 24 · 温度 25.6℃ · 湿度 50% · 更新 14:31:57">
+            <div class="pc-name">CELL-ESD24</div>
+            <div class="pc-dev">设备 ESD-34</div>
+            <div class="pc-foot"><span class="pc-tag ok">正常</span><span class="pc-val">静电压<b>195</b>V</span></div>
+          </div>
+          <div class="pcard" title="从站 25 · 温度 25.1℃ · 湿度 47% · 更新 14:31:56">
+            <div class="pc-name">CELL-ESD25</div>
+            <div class="pc-dev">设备 ESD-35</div>
+            <div class="pc-foot"><span class="pc-tag ok">正常</span><span class="pc-val">静电压<b>126</b>V</span></div>
+          </div>
+          <div class="pcard" title="从站 26 · 温度 24.8℃ · 湿度 45% · 更新 14:31:56">
+            <div class="pc-name">CELL-ESD26</div>
+            <div class="pc-dev">设备 ESD-36</div>
+            <div class="pc-foot"><span class="pc-tag ok">正常</span><span class="pc-val">静电压<b>58</b>V</span></div>
+          </div>
+          <div class="pcard" title="从站 27 · 温度 25.3℃ · 湿度 48% · 更新 14:31:55">
+            <div class="pc-name">CELL-ESD27</div>
+            <div class="pc-dev">设备 ESD-37</div>
+            <div class="pc-foot"><span class="pc-tag ok">正常</span><span class="pc-val">静电压<b>147</b>V</span></div>
+          </div>
+          <div class="pcard" title="从站 28 · 温度 25.0℃ · 湿度 46% · 更新 14:31:55">
+            <div class="pc-name">CELL-ESD28</div>
+            <div class="pc-dev">设备 ESD-38</div>
+            <div class="pc-foot"><span class="pc-tag ok">正常</span><span class="pc-val">静电压<b>83</b>V</span></div>
+          </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- v3：多点位曲线对比（右侧为本厂区全部点位的勾选清单，上限 8 条） -->
+        <div class="cmp" id="paneCurve">
+          <div class="cmp-chart">
+            <div class="h"><span>实时趋势对比（最近 60 点）</span><span>管控线 ±500 / ±1000 / ±1500 V</span></div>
+            <svg viewBox="0 0 700 190" width="100%" height="100%" preserveAspectRatio="none">
+              <line x1="0" y1="132" x2="700" y2="132" stroke="#22d3ee" stroke-dasharray="4 4" stroke-opacity=".3"/>
+              <line x1="0" y1="96" x2="700" y2="96" stroke="#fbbf24" stroke-dasharray="4 4" stroke-opacity=".3"/>
+              <line x1="0" y1="46" x2="700" y2="46" stroke="#fb7185" stroke-dasharray="4 4" stroke-opacity=".3"/>
+              <polyline id="cl0" fill="none" stroke="#fb7185" stroke-width="2"
+                points="0,150 60,142 120,128 180,110 240,96 300,72 360,58 420,44 480,36 540,30 600,24 660,20 700,18"/>
+              <polyline id="cl1" fill="none" stroke="#fb923c" stroke-width="2"
+                points="0,140 60,136 120,130 180,126 240,120 300,112 360,108 420,100 480,94 540,88 600,84 660,80 700,78"/>
+              <polyline id="cl2" fill="none" stroke="#fbbf24" stroke-width="2"
+                points="0,120 60,124 120,118 180,122 240,116 300,120 360,112 420,116 480,108 540,112 600,104 660,108 700,102"/>
+              <polyline id="cl3" fill="none" stroke="#22d3ee" stroke-width="2"
+                points="0,168 60,164 120,170 180,162 240,166 300,158 360,162 420,154 480,158 540,150 600,154 660,146 700,150"/>
+              <polyline id="cl4" fill="none" stroke="#34d399" stroke-width="2"
+                points="0,176 60,172 120,178 180,174 240,176 300,170 360,174 420,168 480,172 540,166 600,170 660,164 700,166"/>
+            </svg>
+          </div>
+          <div class="cmp-legend">
+            <div class="cl-head" id="clHead">
+              <span>对比点位 <b id="clCount">5</b>/8</span>
+              <span class="cl-clear" id="clClear">清空</span>
+            </div>
+            <div class="cl-search"><input id="clSearch" placeholder="搜索点位 / 通道…"></div>
+            <div class="cl-list" id="clList"></div>
+          </div>
+        </div>
+
+      <!-- 点位详情二级弹窗：点击点位卡片打开，内容与主界面底部点位点击的弹窗一致 -->
+      <div class="dmodal" id="ptDetail">
+        <div class="dbox">
+          <div class="dh">
+            <div><span class="dt" id="dName">CELL-ESD03</span><span class="dsub" id="dMeta">通道 ESD-13 · 从站 3</span></div>
+            <div class="x" id="dClose">✕</div>
+          </div>
+          <div class="dbody">
+            <div class="gcard">
+              <div class="h"><span>单路详情</span><span id="dState">三级报警</span></div>
+              <svg viewBox="0 0 240 120" width="100%" height="120" preserveAspectRatio="xMidYMax meet">
+                <!-- 底色轨道 -->
+                <path d="M32 110 A88 88 0 0 1 208 110" fill="none" stroke="rgba(56,189,248,.13)" stroke-width="18" stroke-linecap="butt"/>
+                <!-- 分段色带（量程 -3000 ~ +3000）：|v|<500 蓝 / 500~1000 黄 / 1000~1500 橙 / >1500 红 -->
+                <path d="M32 110 A88 88 0 0 1 208 110" fill="none" stroke="#fb7185" stroke-width="18" stroke-linecap="butt" pathLength="100" stroke-dasharray="24.6 75.4" stroke-dashoffset="0"/>
+                <path d="M32 110 A88 88 0 0 1 208 110" fill="none" stroke="#fb923c" stroke-width="18" stroke-linecap="butt" pathLength="100" stroke-dasharray="7.5 92.5" stroke-dashoffset="-25.4"/>
+                <path d="M32 110 A88 88 0 0 1 208 110" fill="none" stroke="#fbbf24" stroke-width="18" stroke-linecap="butt" pathLength="100" stroke-dasharray="7.5 92.5" stroke-dashoffset="-33.7"/>
+                <path d="M32 110 A88 88 0 0 1 208 110" fill="none" stroke="#22d3ee" stroke-width="18" stroke-linecap="butt" pathLength="100" stroke-dasharray="16 84" stroke-dashoffset="-42"/>
+                <path d="M32 110 A88 88 0 0 1 208 110" fill="none" stroke="#fbbf24" stroke-width="18" stroke-linecap="butt" pathLength="100" stroke-dasharray="7.5 92.5" stroke-dashoffset="-58.8"/>
+                <path d="M32 110 A88 88 0 0 1 208 110" fill="none" stroke="#fb923c" stroke-width="18" stroke-linecap="butt" pathLength="100" stroke-dasharray="7.5 92.5" stroke-dashoffset="-67.1"/>
+                <path d="M32 110 A88 88 0 0 1 208 110" fill="none" stroke="#fb7185" stroke-width="18" stroke-linecap="butt" pathLength="100" stroke-dasharray="24.6 75.4" stroke-dashoffset="-75.4"/>
+                <!-- 指针：JS 按电压旋转，-3000V 指左 / 0V 指上 / +3000V 指右 -->
+                <g id="dNeedle" transform="rotate(0 120 110)">
+                  <line x1="120" y1="112" x2="120" y2="36" stroke="#e6fbff" stroke-width="3" stroke-linecap="round"/>
+                </g>
+                <circle cx="120" cy="110" r="6" fill="#e6fbff"/>
+                <circle cx="120" cy="110" r="2.6" fill="#0f2b44"/>
+              </svg>
+              <div class="gval" id="dVal">1230<i>V</i></div>
+              <div class="glvl" id="dLvl">阈值 ±500 / ±1000 / ±1500 V</div>
+              <div class="gorb">
+                <div><b id="dTemp">26.4</b>温度 ℃</div>
+                <div><b id="dHum">48</b>湿度 %</div>
+              </div>
+            </div>
+            <div class="tcard">
+              <div class="h"><span>实时趋势（最近 60 点）</span></div>
+              <svg viewBox="0 0 700 170" width="100%" height="100%" preserveAspectRatio="none">
+                <line x1="0" y1="120" x2="700" y2="120" stroke="#22d3ee" stroke-dasharray="4 4" stroke-opacity=".35"/>
+                <line x1="0" y1="70" x2="700" y2="70" stroke="#fbbf24" stroke-dasharray="4 4" stroke-opacity=".35"/>
+                <line x1="0" y1="28" x2="700" y2="28" stroke="#fb7185" stroke-dasharray="4 4" stroke-opacity=".35"/>
+                <polyline fill="none" stroke="#22d3ee" stroke-width="2"
+                  points="0,140 40,135 80,142 120,128 160,133 200,120 240,96 280,110 320,86 360,104 400,72 440,90 480,54 520,78 560,40 600,62 640,28 700,34"/>
+                <circle cx="640" cy="28" r="3.5" fill="#fb7185"/>
+              </svg>
+            </div>
+          </div>
+        </div>
+      </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="notes">
+    <div class="note"><b>① 顶部 KPI 行</b>点位数 / 正常 / <u>一级预警 / 二级预警 / 三级报警 / 离线</u>，等级按颜色区分（黄/橙/红/灰），去掉原「预警 / 报警 / 最高等级」的合并口径，进弹窗先看结论。</div>
+    <div class="note"><b>② 点位卡片网格（v2 改动）</b>点位<u>按链路分组</u>：每组一行小标题（链路名 · IP:端口 / 点位数 / 异常数），标题滚动时吸顶；链路只有 1 条时自动不显示标题。卡片<u>不再写「正常 / 一级 / 二级 / 三级」文字</u>，等级直接由<u>整卡底色</u>表达（绿=正常、黄=一级、橙=二级、红=三级、灰=离线）。卡片压成两行：<u>点位名称 + 右上角通道ID · 从站</u>、<u>放大后的电压值（只显示 1230V）</u>；温湿度与更新时间不进卡片，只在点位详情弹窗里展示。<u>点击卡片直接打开点位详情弹窗</u>。</div>
+    <div class="note"><b>③ 点位详情改为二级弹窗</b>原底部内嵌的「单路详情 + 实时趋势」整块移除，列表占满弹窗；点击任一卡片弹出<u>与主界面底部点位点击相同的详情弹窗</u>（仪表盘 + 大数字 + 等级阈值 + 温湿度 + 实时趋势三条管控线），✕ 或点遮罩关闭。</div>
+  </div>
+</div>
+
+<!-- ================= 页面3：预警记录（筛选） ================= -->
+<div class="page" id="p3">
+  <div class="mask">
+    <div class="modal">
+      <div class="mh">
+        <div class="t">🗂 预警记录</div>
+        <div class="x">✕</div>
+      </div>
+      <div class="mb">
+        <div class="filters">
+          <span class="fl">厂区</span>
+          <select id="fArea"><option value="all">全部厂区</option><option value="CELL">液晶厂 CELL</option><option value="CF">彩膜厂 CF</option><option value="PV">光伏厂 PV</option><option value="BY">白云厂 BY</option><option value="ARRAY">阵列厂 ARRAY</option><option value="DET">检测厂 DET</option><option value="TEST">测试厂 TEST</option><option value="RSC">资源厂 RSC</option><option value="other">其他</option></select>
+          <span class="fl">链路</span>
+          <select id="fLink"><option value="">全部链路</option><option value="1">链路 1 · 192.168.1.233:4003</option><option value="2">链路 2 · 192.168.1.233:4004</option><option value="3">链路 3 · 192.168.1.233:4005</option><option value="4">链路 4 · 192.168.1.233:4006</option><option value="5">链路 5 · 192.168.1.233:4007</option><option value="6">链路 6 · 192.168.1.233:4008</option></select>
+          <span class="fl">等级</span>
+          <div class="chips" id="lvlChips">
+            <span class="on" data-lvl="all">全部</span>
+            <span data-lvl="1">一级<i>26</i></span>
+            <span data-lvl="2">二级<i>18</i></span>
+            <span data-lvl="3">三级<i>41</i></span>
+            <span data-lvl="4">离线<i>43</i></span>
+          </div>
+          <span class="fl">时间</span>
+          <select id="fTime"><option value="1">近 1 小时</option><option value="24">近 24 小时</option><option value="7">近 7 天</option></select>
+          <span class="sp" id="fTotal">共 128 条 · 按时间倒序</span>
+          <button class="exp" id="fExport" type="button">⤓ 导出 CSV</button>
+        </div>
+        <div class="logwrap">
+          <div class="logtable">
+            <table>
+              <thead><tr><th>时间</th><th>厂区</th><th>链路</th><th>点位</th><th>通道</th><th>等级</th><th>触发值</th><th>持续</th><th>状态</th></tr></thead>
+              <tbody>
+                <tr><td>14:32:05</td><td>液晶厂</td><td>链路 1</td><td>CELL-ESD03</td><td>ESD-13</td><td><span class="tag a">三级</span></td><td>1230V</td><td>6 分 12 秒</td><td style="color:#fb8296">持续中</td></tr>
+                <tr><td>14:32:04</td><td>液晶厂</td><td>链路 1</td><td>CELL-ESD07</td><td>ESD-15</td><td><span class="tag" style="background:rgba(251,146,60,.2);color:#fb923c">二级</span></td><td>640V</td><td>3 分 01 秒</td><td style="color:#fb8296">持续中</td></tr>
+                <tr><td>14:32:04</td><td>液晶厂</td><td>链路 1</td><td>CELL-ESD12</td><td>ESD-20</td><td><span class="tag w">一级</span></td><td>520V</td><td>1 分 20 秒</td><td style="color:#fb8296">持续中</td></tr>
+                <tr><td>14:31:58</td><td>液晶厂</td><td>链路 2</td><td>CELL-ESD19</td><td>ESD-29</td><td><span class="tag o">离线</span></td><td>--</td><td>2 分 14 秒</td><td style="color:#fb8296">持续中</td></tr>
+                <tr><td>14:30:42</td><td>彩膜厂</td><td>链路 4</td><td>CF-ESD05</td><td>ESD-08</td><td><span class="tag a">三级</span></td><td>2680V</td><td>4 分 10 秒</td><td>已消退</td></tr>
+                <tr><td>14:29:57</td><td>彩膜厂</td><td>链路 4</td><td>CF-ESD11</td><td>ESD-14</td><td><span class="tag" style="background:rgba(251,146,60,.2);color:#fb923c">二级</span></td><td>1120V</td><td>1 分 02 秒</td><td>已消退</td></tr>
+                <tr><td>14:27:31</td><td>光伏厂</td><td>链路 5</td><td>PV-ESD02</td><td>ESD-03</td><td><span class="tag w">一级</span></td><td>560V</td><td>0 分 48 秒</td><td>已消退</td></tr>
+                <tr><td>14:22:16</td><td>测试厂</td><td>链路 6</td><td>TEST-ESD01</td><td>ESD-01</td><td><span class="tag" style="background:rgba(251,146,60,.2);color:#fb923c">二级</span></td><td>1380V</td><td>2 分 30 秒</td><td>已消退</td></tr>
+                <tr><td>14:18:03</td><td>液晶厂</td><td>链路 1</td><td>CELL-ESD04</td><td>ESD-16</td><td><span class="tag w">一级</span></td><td>510V</td><td>0 分 35 秒</td><td>已消退</td></tr>
+                <tr><td>14:12:47</td><td>白云厂</td><td>链路 1</td><td>BY-ESD09</td><td>ESD-08</td><td><span class="tag o">离线</span></td><td>--</td><td>5 分 21 秒</td><td>已消退</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="pager"><span>共 128 条</span><b>1</b><span>2</span><span>3</span><span>…</span><span>13</span><span style="margin-left:6px">每页 10 条</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="notes">
+    <div class="note"><b>① 筛选栏</b>厂区下拉 / <u>链路下拉（链路 N · IP:端口）</u> / <u>等级胶囊：支持多选</u>（一级黄·二级橙·三级红·离线灰，各带条数徽标；「全部」互斥，点具体等级自动取消「全部」，全部取消后回到「全部」）/ 时间范围（近 1 小时·24 小时·7 天），改任一项立即刷新列表，右侧显示总条数与排序。</div>
+    <div class="note"><b>② 记录表</b>时间 / 厂区 / <u>链路</u> / 点位 / 通道 / 等级（色标）/ 触发值 / 持续时长 / 状态（持续中·已消退）；表头吸顶，行多时滚动，底部翻页。</div>
+    <div class="note"><b>③ 入口与区分</b>由顶栏<u>「⚠️ 报警记录」独立按钮</u>打开（与链路 / 存储 / 配置并列），默认近 1 小时。三个入口职责分开：<u>报警记录</u>=全局历史告警查询（可按厂区/链路/等级/时间筛，可翻页导出）、<u>💾 存储</u>=数据库容量与文件运维、<u>点位详情的历史回放</u>=单点位曲线回看。</div>
+  </div>
+</div>
+
+<footer class="tip">
+  说明：本文件为 v3 版面原型（在 v2 定稿基础上补充四项：链路分组切换、多点位曲线对比、报警记录筛选、在线率），仅用于确认版式与交互位置，确认后再改真实代码。所有颜色、字号可现场微调。
+</footer>
+
+<script>
+  document.querySelectorAll('.tab').forEach(t => t.onclick = () => {
+    document.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x === t));
+    document.querySelectorAll('.page').forEach(p => p.classList.toggle('on', p.id === t.dataset.page));
+  });
+  // v2：点位卡片「通道ID · 从站」放右上角；温湿度/更新时间不进卡片，仅存 dataset 供详情弹窗使用
+  document.querySelectorAll('.pcard').forEach(c => {
+    const t = c.getAttribute('title') || '';
+    const dev = c.querySelector('.pc-dev');
+    const ch = (dev.textContent || '').replace(/^\s*设备\s*/, '').trim();
+    const g = (re) => { const m = t.match(re); return m ? m[1] : '--'; };
+    const slave = g(/从站\s*(\d+)/);
+    const temp = g(/温度\s*([\d.]+)/);
+    const hum = g(/湿度\s*(\d+)/);
+    dev.textContent = `${ch} · 从站 ${slave}`;
+    c.dataset.ch = ch;
+    c.dataset.slave = slave;
+    c.dataset.temp = temp;
+    c.dataset.hum = hum;
+    // 等级胶囊已去掉，等级完全由左侧色条 + 电压颜色表达
+    const tag = c.querySelector('.pc-tag'); if (tag) tag.remove();
+    const lvl = c.querySelector('.pc-lvl'); if (lvl) lvl.remove();
+    // 电压保留正负号（正数补 +），单位 V 与数值同字号（离线无值时只显示 --）
+    const val = c.querySelector('.pc-val');
+    if (val) {
+      const n = val.querySelector('b').textContent;
+      const num = parseFloat(n);
+      const disp = isNaN(num) ? n : (num > 0 ? '+' + n : n);
+      val.innerHTML = `<b>${disp}</b>${n === '--' ? '' : 'V'}`;
+    }
+    c.removeAttribute('title');
+  });
+
+  // v2：点击点位卡片 → 打开点位详情弹窗（与主界面底部点位点击的弹窗内容一致）
+  const dm = document.getElementById('ptDetail');
+  const $ = (id) => document.getElementById(id);
+  document.querySelectorAll('.pcard').forEach(c => c.onclick = () => {
+    document.querySelectorAll('.pcard').forEach(x => x.classList.toggle('sel', x === c));
+    const cls = c.className;
+    const st = cls.includes('pcard a') ? '三级报警'
+      : cls.includes('pcard or') ? '二级预警'
+      : cls.includes('pcard y') ? '一级预警'
+      : cls.includes('pcard o') ? '离线' : '正常';
+    const v = c.querySelector('.pc-val b').textContent;
+    $('dName').textContent = c.querySelector('.pc-name').textContent;
+    $('dMeta').textContent = `${c.dataset.ch || '--'} · 从站 ${c.dataset.slave || '--'}`;
+    $('dState').textContent = st;
+    $('dLvl').textContent = `阈值 ±500 / ±1000 / ±1500 V`;
+    $('dVal').innerHTML = `${v}<i>${v === '--' ? '' : 'V'}</i>`;
+    // 指针按电压在 -3000 ~ +3000V 半圆上旋转：0V 指上、-3000V 指左、+3000V 指右
+    const nv = parseFloat(v);
+    const ang = isNaN(nv) ? 0 : ((Math.max(-3000, Math.min(nv, 3000)) + 3000) / 6000 - 0.5) * 180;
+    document.getElementById('dNeedle').setAttribute('transform', `rotate(${ang} 120 110)`);
+    $('dTemp').textContent = c.dataset.temp || '--';
+    $('dHum').textContent = c.dataset.hum || '--';
+    dm.classList.add('on');
+  });
+  $('dClose').onclick = () => dm.classList.remove('on');
+  dm.onclick = (e) => { if (e.target === dm) dm.classList.remove('on'); };
+
+  // ================= v3 新增 =================
+  // 1) 中列：厂区 / 链路 视图切换（同一套卡片，按不同维度聚合）
+  const wallTabs = document.getElementById('wallTabs');
+  if (wallTabs) wallTabs.querySelectorAll('span').forEach(s => s.onclick = () => {
+    wallTabs.querySelectorAll('span').forEach(x => x.classList.toggle('on', x === s));
+    const isArea = s.dataset.wall === 'area';
+    document.getElementById('areaWall').style.display = isArea ? '' : 'none';
+    document.getElementById('lineWall').style.display = isArea ? 'none' : '';
+  });
+
+  // 2) 厂区弹窗内页签：点位卡片 / 多点位曲线对比
+  const paneTabs = document.getElementById('paneTabs');
+  if (paneTabs) paneTabs.querySelectorAll('span').forEach(s => s.onclick = () => {
+    paneTabs.querySelectorAll('span').forEach(x => x.classList.toggle('on', x === s));
+    const isCurve = s.dataset.pane === 'curve';
+    document.getElementById('paneCards').classList.toggle('hide', isCurve);
+    document.getElementById('paneCurve').classList.toggle('on', isCurve);
+  });
+
+  // 3) 曲线对比：点位清单（全部 28 个，按等级排序）+ 勾选上限 8 + 搜索 + 动态曲线
+  const CMP_COLORS = ['#fb7185','#fb923c','#fbbf24','#22d3ee','#34d399','#a78bfa','#f472b6','#60a5fa'];
+  const GRADE_COLOR = { 3: '#fb7185', 2: '#fca04f', 1: '#fbc63c', 0: '#3ee0a6', '-1': '#94a3b8' };
+  const GRADE_ORDER = { 3: 0, 2: 1, 1: 2, 0: 3, '-1': 4 };
+  const CMP_POINTS = [
+    { n: 'CELL-ESD03', ch: 'ESD-13', st: 3, v: 1230, g: 3 },
+    { n: 'CELL-ESD07', ch: 'ESD-15', st: 7, v: -640, g: 2 },
+    { n: 'CELL-ESD12', ch: 'ESD-22', st: 12, v: 520, g: 1 },
+    { n: 'CELL-ESD16', ch: 'ESD-26', st: 16, v: null, g: -1 },
+    { n: 'CELL-ESD24', ch: 'ESD-34', st: 24, v: null, g: -1 },
+    { n: 'CELL-ESD01', ch: 'ESD-11', st: 1, v: 180, g: 0 },
+    { n: 'CELL-ESD02', ch: 'ESD-12', st: 2, v: 95, g: 0 },
+    { n: 'CELL-ESD04', ch: 'ESD-14', st: 4, v: 88, g: 0 },
+    { n: 'CELL-ESD05', ch: 'ESD-15', st: 5, v: 160, g: 0 },
+    { n: 'CELL-ESD06', ch: 'ESD-16', st: 6, v: 205, g: 0 },
+    { n: 'CELL-ESD08', ch: 'ESD-18', st: 8, v: 210, g: 0 },
+    { n: 'CELL-ESD09', ch: 'ESD-19', st: 9, v: 130, g: 0 },
+    { n: 'CELL-ESD10', ch: 'ESD-20', st: 10, v: -88, g: 0 },
+    { n: 'CELL-ESD11', ch: 'ESD-21', st: 11, v: 175, g: 0 },
+    { n: 'CELL-ESD13', ch: 'ESD-23', st: 13, v: 145, g: 0 },
+    { n: 'CELL-ESD14', ch: 'ESD-24', st: 14, v: 205, g: 0 },
+    { n: 'CELL-ESD15', ch: 'ESD-25', st: 15, v: 480, g: 0 },
+    { n: 'CELL-ESD17', ch: 'ESD-27', st: 17, v: 118, g: 0 },
+    { n: 'CELL-ESD18', ch: 'ESD-28', st: 18, v: 192, g: 0 },
+    { n: 'CELL-ESD19', ch: 'ESD-29', st: 19, v: 240, g: 0 },
+    { n: 'CELL-ESD20', ch: 'ESD-30', st: 20, v: 305, g: 0 },
+    { n: 'CELL-ESD21', ch: 'ESD-31', st: 21, v: 168, g: 0 },
+    { n: 'CELL-ESD22', ch: 'ESD-32', st: 22, v: -168, g: 0 },
+    { n: 'CELL-ESD23', ch: 'ESD-33', st: 23, v: 142, g: 0 },
+    { n: 'CELL-ESD25', ch: 'ESD-35', st: 25, v: 96, g: 0 },
+    { n: 'CELL-ESD26', ch: 'ESD-36', st: 26, v: 188, g: 0 },
+    { n: 'CELL-ESD27', ch: 'ESD-37', st: 27, v: 260, g: 0 },
+    { n: 'CELL-ESD28', ch: 'ESD-38', st: 28, v: 132, g: 0 }
+  ];
+  const CMP_MAX = 8;
+  const clList = document.getElementById('clList');
+  const clCount = document.getElementById('clCount');
+  const clHead = document.getElementById('clHead');
+  const clSearch = document.getElementById('clSearch');
+  const cmpSvg = document.querySelector('.cmp-chart > svg');
+  let cmpSel = ['CELL-ESD03', 'CELL-ESD07', 'CELL-ESD12', 'CELL-ESD01', 'CELL-ESD02'];
+  const fmtV = (v) => v == null ? '--' : (v > 0 ? '+' + v : String(v)) + 'V';
+  const sortedPts = [...CMP_POINTS].sort((a, b) => GRADE_ORDER[a.g] - GRADE_ORDER[b.g] || (b.v || 0) - (a.v || 0));
+  const buildCmpLines = () => {
+    if (!cmpSvg) return;
+    cmpSvg.querySelectorAll('polyline').forEach(p => p.remove());
+    cmpSel.forEach((name, i) => {
+      const p = CMP_POINTS.find(x => x.n === name);
+      if (!p) return;
+      const val = p.v == null ? 0 : p.v;
+      const pts = [];
+      for (let k = 0; k < 13; k++) {
+        const wave = Math.sin((k + i * 1.7) * 0.85) * 3;
+        const y = 100 - (val / 2000) * 74 + wave;
+        pts.push(`${Math.round(k * 58.3)},${Math.max(8, Math.min(186, Math.round(y)))}`);
+      }
+      const pl = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
+      pl.setAttribute('points', pts.join(' '));
+      pl.setAttribute('fill', 'none');
+      pl.setAttribute('stroke', CMP_COLORS[i % CMP_COLORS.length]);
+      pl.setAttribute('stroke-width', '2');
+      pl.setAttribute('stroke-linejoin', 'round');
+      cmpSvg.appendChild(pl);
+    });
+  };
+  const renderCmp = () => {
+    if (!clList) return;
+    const kw = (clSearch.value || '').trim().toUpperCase();
+    clList.innerHTML = sortedPts
+      .filter(p => !kw || p.n.includes(kw) || p.ch.toUpperCase().includes(kw) || String(p.st) === kw)
+      .map(p => {
+        const on = cmpSel.includes(p.n);
+        const bar = on ? CMP_COLORS[cmpSel.indexOf(p.n) % CMP_COLORS.length] : GRADE_COLOR[p.g];
+        return `<label class="${on ? 'on' : ''}" data-n="${p.n}"><span class="ck"></span><i style="background:${bar}"></i><b>${p.n}</b><em style="color:${GRADE_COLOR[p.g]}">${fmtV(p.v)}</em><s>${p.ch} · 从站 ${p.st}</s></label>`;
+      }).join('');
+    clCount.textContent = cmpSel.length;
+    clHead.classList.toggle('full', cmpSel.length >= CMP_MAX);
+  };
+  if (clList) {
+    clList.onclick = (e) => {
+      const l = e.target.closest('label');
+      if (!l) return;
+      const n = l.dataset.n;
+      const i = cmpSel.indexOf(n);
+      if (i >= 0) cmpSel.splice(i, 1);
+      else if (cmpSel.length >= CMP_MAX) return;
+      else cmpSel.push(n);
+      renderCmp();
+      buildCmpLines();
+    };
+    clSearch.oninput = renderCmp;
+    document.getElementById('clClear').onclick = () => { cmpSel = []; renderCmp(); buildCmpLines(); };
+    renderCmp();
+    buildCmpLines();
+  }
+
+  // 4) 报警记录：等级胶囊多选（「全部」互斥，具体等级可同时选中；全取消时回到「全部」）
+  const chips = document.getElementById('lvlChips');
+  if (chips) {
+    const allChip = chips.querySelector('[data-lvl="all"]');
+    const lvlChips = () => [...chips.querySelectorAll('span')].filter(s => s.dataset.lvl !== 'all');
+    chips.querySelectorAll('span').forEach(c => c.onclick = () => {
+      if (c.dataset.lvl === 'all') {
+        chips.querySelectorAll('span').forEach(x => x.classList.toggle('on', x === c));
+        return;
+      }
+      c.classList.toggle('on');
+      allChip.classList.toggle('on', !lvlChips().some(s => s.classList.contains('on')));
+    });
+  }
+
+  // 5) 报警记录：厂区 / 链路 / 时间 → 等级徽标（分面计数）+ 总条数联动（原型演示）
+  const fArea = document.getElementById('fArea');
+  const fLink = document.getElementById('fLink');
+  const fTime = document.getElementById('fTime');
+  const fTotal = document.getElementById('fTotal');
+  const FACETS = {
+    all: [26, 18, 41, 43], CELL: [8, 5, 14, 13], CF: [6, 4, 9, 8], PV: [3, 2, 5, 6],
+    BY: [2, 1, 3, 4], ARRAY: [1, 1, 2, 3], DET: [2, 2, 3, 2], TEST: [1, 1, 2, 3],
+    RSC: [1, 1, 1, 2], other: [2, 1, 1, 3]
+  };
+  const TIME_MUL = { '1': 1, '24': 6, '7': 30 };
+  const ALL_LINKS = [
+    ['1', '链路 1 · 192.168.1.233:4003'], ['2', '链路 2 · 192.168.1.233:4004'],
+    ['3', '链路 3 · 192.168.1.233:4005'], ['4', '链路 4 · 192.168.1.233:4006'],
+    ['5', '链路 5 · 192.168.1.233:4007'], ['6', '链路 6 · 192.168.1.233:4008']
+  ];
+  const LINK_OPTS = {
+    CELL: [ALL_LINKS[0], ALL_LINKS[1]], ARRAY: [ALL_LINKS[2]],
+    CF: [ALL_LINKS[3]], PV: [ALL_LINKS[4]], DET: [ALL_LINKS[5]]
+  };
+  const syncLink = () => {
+    if (!fLink) return;
+    const list = fArea.value === 'all' ? ALL_LINKS : (LINK_OPTS[fArea.value] || []);
+    fLink.innerHTML = '<option value="">全部链路</option>' +
+      list.map(([v, t]) => `<option value="${v}">${t}</option>`).join('');
+    fLink.disabled = !list.length;
+  };
+  const renderFacets = () => {
+    if (!fArea || !fTime || !fTotal) return;
+    const base = FACETS[fArea.value] || FACETS.all;
+    const mul = TIME_MUL[fTime.value] || 1;
+    const shrink = fLink && fLink.value ? 0.6 : 1;
+    let sum = 0;
+    base.forEach((n, i) => {
+      const v = Math.round(n * mul * shrink);
+      sum += v;
+      const badge = chips && chips.querySelector(`[data-lvl="${i + 1}"] i`);
+      if (badge) badge.textContent = v;
+    });
+    fTotal.textContent = `共 ${sum} 条 · 按时间倒序`;
+  };
+  if (fArea) {
+    fArea.onchange = () => { syncLink(); renderFacets(); };
+    if (fLink) fLink.onchange = renderFacets;
+    if (fTime) fTime.onchange = renderFacets;
+    syncLink();
+    renderFacets();
+  }
+  // 导出：原型只做点击反馈（真实实现导出当前筛选的全部记录，不分页，CSV 带 BOM）
+  const fExport = document.getElementById('fExport');
+  if (fExport) fExport.onclick = () => {
+    const old = fExport.textContent;
+    fExport.textContent = '✓ 已导出';
+    setTimeout(() => { fExport.textContent = old; }, 1200);
+  };
+</script>
+</body>
+</html>

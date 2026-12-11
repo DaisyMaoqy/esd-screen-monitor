@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>静电监控大屏 · 厂区改版原型 v1</title>
+<style>
+  :root{
+    --bg:#061423; --bg2:#081c30; --panel:rgba(10,32,52,.82); --line:rgba(56,189,248,.14);
+    --cyan:#22d3ee; --text:#a5edff; --sub:#7fa8d4; --dim:#5f7691;
+    --green:#34d399; --yellow:#fbbf24; --orange:#fb923c; --red:#fb7185; --gray:#64748b;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    background:radial-gradient(1200px 600px at 50% -10%,#0b2740,#050f1b 70%);
+    color:var(--text);font-family:"Microsoft YaHei","PingFang SC",sans-serif;
+    padding:22px 26px 60px;
+  }
+  h1{font-size:17px;font-weight:600;letter-spacing:.5px}
+  h1 span{color:var(--sub);font-size:12px;font-weight:400;margin-left:10px}
+  .tabs{display:flex;gap:8px;margin:16px 0 14px}
+  .tab{
+    padding:7px 16px;border-radius:6px;font-size:12.5px;cursor:pointer;
+    background:rgba(56,189,248,.06);border:1px solid var(--line);color:var(--sub);
+  }
+  .tab.on{background:linear-gradient(135deg,rgba(34,211,238,.9),rgba(14,165,233,.9));color:#001e3c;font-weight:600;border-color:transparent}
+  .page{display:none}
+  .page.on{display:block}
+
+  /* ---------- 16:9 画布 ---------- */
+  .screen{
+    width:100%;max-width:1500px;aspect-ratio:16/9;background:
+      linear-gradient(180deg,rgba(9,30,50,.5),rgba(5,15,27,.7));
+    border:1px solid var(--line);border-radius:10px;padding:12px;
+    display:flex;flex-direction:column;gap:10px;position:relative;overflow:hidden;
+  }
+  /* 顶栏 */
+  .topbar{display:flex;align-items:center;justify-content:space-between;padding:0 4px 2px}
+  .topbar .t{font-size:16px;font-weight:600;letter-spacing:2px;color:#d9f6ff;text-shadow:0 0 18px rgba(34,211,238,.45)}
+  .topbar .r{display:flex;gap:8px;align-items:center;font-size:11px;color:var(--sub)}
+  .pill{padding:3px 10px;border:1px solid var(--line);border-radius:20px;background:rgba(56,189,248,.06)}
+  .pill.live b{color:var(--green)}
+
+  /* 主体三列 */
+  .main{flex:1;display:grid;grid-template-columns:196px 1fr 322px;gap:10px;min-height:0}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:8px;display:flex;flex-direction:column;min-height:0;position:relative}
+  .ph{display:flex;align-items:center;justify-content:space-between;padding:7px 10px;border-bottom:1px solid rgba(56,189,248,.1)}
+  .pt{font-size:12px;font-weight:600;color:#cfeeff;display:flex;align-items:center;gap:6px}
+  .pt::before{content:"";width:3px;height:12px;border-radius:2px;background:linear-gradient(180deg,#67e8f9,#0284c7)}
+  .ph small{font-size:10px;color:var(--dim)}
+  .pb{flex:1;min-height:0;padding:8px;overflow:hidden}
+
+  /* 左侧 KPI（保持现状） */
+  .kpi-2{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+  .kpi{border:1px solid var(--line);border-radius:6px;padding:6px 7px;background:rgba(56,189,248,.04)}
+  .kpi b{display:block;font-size:16px;line-height:1.25}
+  .kpi span{font-size:10px;color:var(--sub)}
+  .kpi.b b{color:var(--cyan)} .kpi.g b{color:var(--green)}
+  .kpi.y b{color:var(--yellow)} .kpi.o b{color:var(--orange)} .kpi.r b{color:var(--red)} .kpi.d b{color:var(--gray)}
+  .gls{margin-top:8px;font-size:10px;color:var(--sub)}
+  .gls .bar{height:6px;border-radius:4px;background:rgba(56,189,248,.12);margin:4px 0;overflow:hidden}
+  .gls .bar i{display:block;height:100%;width:83%;background:linear-gradient(90deg,#22d3ee,#34d399)}
+
+  /* 中列：厂区卡片墙 */
+  .grid-area{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:repeat(3,1fr);gap:8px;height:100%}
+  .acard{
+    border:1px solid var(--line);border-radius:8px;padding:9px 11px;cursor:pointer;
+    background:linear-gradient(160deg,rgba(56,189,248,.07),rgba(9,30,50,.35));
+    display:flex;flex-direction:column;justify-content:space-between;position:relative;
+    transition:.18s;min-height:0;
+  }
+  .acard:hover{border-color:rgba(34,211,238,.5);box-shadow:0 0 0 1px rgba(34,211,238,.18),0 6px 24px rgba(0,0,0,.35);transform:translateY(-1px)}
+  .acard.bad{border-color:rgba(251,113,133,.45);background:linear-gradient(160deg,rgba(251,113,133,.12),rgba(30,12,20,.35))}
+  .ac-head{display:flex;align-items:baseline;gap:7px}
+  .ac-name{font-size:15px;font-weight:700;color:#e6fbff;letter-spacing:.5px}
+  .ac-code{font-size:10px;color:var(--dim);border:1px solid var(--line);border-radius:3px;padding:0 4px}
+  .ac-total{margin-left:auto;font-size:10.5px;color:var(--sub)}
+  .ac-badge{position:absolute;top:8px;right:9px;font-size:10px;font-weight:700;color:#3b0210;background:linear-gradient(135deg,#fda4af,#fb7185);border-radius:10px;padding:1px 7px;display:none}
+  .acard.bad .ac-badge{display:block}
+  .ac-mid{display:flex;align-items:flex-end;gap:9px;margin-top:4px}
+  .ac-rate{font-size:26px;font-weight:800;line-height:1;color:var(--green);text-shadow:0 0 16px rgba(52,211,153,.35)}
+  .acard.bad .ac-rate{color:var(--yellow);text-shadow:0 0 16px rgba(251,191,36,.3)}
+  .ac-rate i{font-size:12px;font-weight:400;color:var(--sub);font-style:normal;margin-left:1px}
+  .ac-cap{font-size:10px;color:var(--dim);margin-bottom:3px}
+  .seg{height:7px;border-radius:4px;overflow:hidden;display:flex;background:rgba(255,255,255,.05);margin:5px 0 6px}
+  .seg i{height:100%}
+  .seg .n{background:linear-gradient(90deg,#22d3ee,#34d399)}
+  .seg .w{background:var(--yellow)} .seg .a{background:var(--red)} .seg .o{background:#475569}
+  .ac-foot{display:flex;gap:9px;font-size:10.5px;color:var(--sub);flex-wrap:wrap}
+  .ac-foot b{font-size:12px;margin-right:2px}
+  .c-n b{color:var(--green)} .c-w b{color:var(--yellow)} .c-a b{color:var(--red)} .c-o b{color:var(--gray)}
+  .click-hint{position:absolute;right:9px;bottom:7px;font-size:9.5px;color:rgba(127,168,212,.55)}
+
+  /* 右列：上半对比图 / 下半排行 */
+  .right-col{display:flex;flex-direction:column;gap:10px;min-height:0}
+  .right-col>.panel:nth-child(1){flex:0 0 44%}
+  .right-col>.panel:nth-child(2){flex:1}
+  .bars{display:flex;align-items:flex-end;gap:9px;height:100%;padding:4px 2px 0}
+  .bgroup{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:2px}
+  .bpair{display:flex;align-items:flex-end;gap:2px;height:100%;width:100%;justify-content:center}
+  .bpair i{width:36%;border-radius:2px 2px 0 0;display:block}
+  .bpair .cur{background:linear-gradient(180deg,#67e8f9,#0284c7)}
+  .bpair .peak{background:linear-gradient(180deg,#fdba74,#ea580c)}
+  .bgroup em{font-style:normal;font-size:9.5px;color:var(--sub);white-space:nowrap}
+  .rank{display:flex;flex-direction:column;gap:6px;height:100%}
+  .rrow{display:grid;grid-template-columns:62px 1fr 42px;gap:6px;align-items:center;font-size:10.5px}
+  .rrow span:first-child{color:#cfeeff}
+  .rbar{height:9px;border-radius:3px;background:rgba(255,255,255,.05);overflow:hidden}
+  .rbar i{display:block;height:100%;border-radius:3px}
+  .rrow em{font-style:normal;text-align:right;color:var(--sub)}
+
+  /* 底部表格 */
+  .bottom{flex:0 0 132px;display:grid;grid-template-columns:2fr 1fr;gap:10px;min-height:0}
+  table{width:100%;border-collapse:collapse;font-size:10.5px}
+  th,td{padding:4px 7px;text-align:left;border-bottom:1px solid rgba(56,189,248,.07);white-space:nowrap}
+  th{color:var(--sub);font-weight:500;background:rgba(56,189,248,.05);font-size:10px}
+  td{color:#c9e9f8}
+  .tag{padding:0 6px;border-radius:3px;font-size:9.5px}
+  .tag.ok{background:rgba(52,211,153,.15);color:var(--green)}
+  .tag.w{background:rgba(251,191,36,.15);color:var(--yellow)}
+  .tag.a{background:rgba(251,113,133,.15);color:var(--red)}
+  .tag.o{background:rgba(100,116,139,.2);color:#94a3b8}
+
+  /* ---------- 标注 ---------- */
+  .notes{margin-top:14px;display:grid;grid-template-columns:repeat(3,1fr);gap:10px;max-width:1500px}
+  .note{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 12px;font-size:11.5px;line-height:1.75;color:var(--sub)}
+  .note b{color:#d9f6ff;display:block;margin-bottom:3px;font-size:12px}
+  .note u{text-decoration:none;color:var(--cyan)}
+
+  /* ---------- 弹窗页 ---------- */
+  .mask{
+    width:100%;max-width:1500px;aspect-ratio:16/9;border-radius:10px;position:relative;
+    background:rgba(2,8,16,.72);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;
+  }
+  .modal{
+    width:88%;height:88%;background:linear-gradient(180deg,#0a1f33,#071625);
+    border:1px solid rgba(34,211,238,.3);border-radius:10px;display:flex;flex-direction:column;
+    box-shadow:0 26px 70px rgba(0,0,0,.6);overflow:hidden;
+  }
+  .mh{display:flex;align-items:center;justify-content:space-between;padding:10px 16px;border-bottom:1px solid rgba(56,189,248,.14)}
+  .mh .t{font-size:14px;font-weight:700;color:#e6fbff;display:flex;align-items:center;gap:8px}
+  .mh .t em{font-style:normal;font-size:10.5px;color:var(--sub);font-weight:400}
+  .mh .x{width:24px;height:24px;border-radius:5px;border:1px solid var(--line);background:rgba(56,189,248,.06);color:var(--sub);display:grid;place-items:center;font-size:12px;cursor:pointer}
+  .mb{flex:1;min-height:0;display:flex;flex-direction:column;gap:9px;padding:11px 14px;overflow:hidden}
+  .mkpis{display:grid;grid-template-columns:repeat(6,1fr);gap:7px}
+  .mk{border:1px solid var(--line);border-radius:6px;padding:6px 9px;background:rgba(56,189,248,.04)}
+  .mk span{font-size:10px;color:var(--sub)}
+  .mk b{display:block;font-size:19px;line-height:1.3}
+  .mk.g b{color:var(--green)} .mk.y b{color:var(--yellow)} .mk.r b{color:var(--red)}
+  .mk.d b{color:var(--gray)} .mk.c b{color:var(--cyan)}
+  .mtbl{flex:1;min-height:0;overflow:hidden;border:1px solid var(--line);border-radius:6px}
+  tr.sel td{background:rgba(34,211,238,.1)}
+  .mbottom{flex:0 0 214px;display:grid;grid-template-columns:300px 1fr;gap:9px}
+  .gcard,.tcard{border:1px solid var(--line);border-radius:6px;background:rgba(56,189,248,.035);padding:8px 10px;display:flex;flex-direction:column;min-height:0}
+  .gcard .h,.tcard .h{font-size:10.5px;color:var(--sub);display:flex;justify-content:space-between}
+  .gval{font-size:32px;font-weight:800;color:var(--cyan);text-align:center;line-height:1.1;margin-top:-2px;text-shadow:0 0 20px rgba(34,211,238,.4)}
+  .gval i{font-size:13px;font-style:normal;color:var(--sub);margin-left:2px}
+  .glvl{text-align:center;font-size:10.5px;color:var(--yellow);margin-top:1px}
+  .gorb{display:flex;gap:6px;margin-top:auto}
+  .gorb div{flex:1;border:1px solid var(--line);border-radius:5px;text-align:center;padding:3px 0;font-size:9.5px;color:var(--sub)}
+  .gorb b{display:block;font-size:13px;color:#d9f6ff}
+  svg{display:block}
+
+  footer.tip{margin-top:14px;font-size:11.5px;color:var(--dim);max-width:1500px;line-height:1.8}
+</style>
+</head>
+<body>
+
+<h1>静电监控大屏 · 厂区改版原型 <span>v1 · 仅版面示意，数据为假数据</span></h1>
+
+<div class="tabs">
+  <div class="tab on" data-page="p1">① 大屏版面</div>
+  <div class="tab" data-page="p2">② 厂区详情弹窗（点击厂区卡片后）</div>
+</div>
+
+<!-- ================= 页面1：大屏 ================= -->
+<div class="page on" id="p1">
+  <div class="screen">
+    <div class="topbar">
+      <div class="t">静电监控大屏监测系统</div>
+      <div class="r">
+        <span class="pill live">采集中 <b>●</b></span>
+        <span class="pill">2026-12-10 14:32:08</span>
+        <span class="pill">⚙ 配置</span>
+        <span class="pill">🔗 链路</span>
+        <span class="pill">💾 存储</span>
+      </div>
+    </div>
+
+    <div class="main">
+      <!-- 左列：保持现有 KPI -->
+      <section class="panel">
+        <div class="ph"><span class="pt">总览</span></div>
+        <div class="pb">
+          <div class="kpi-2">
+            <div class="kpi b"><b>136</b><span>在线</span></div>
+            <div class="kpi d"><b>4</b><span>离线</span></div>
+            <div class="kpi g"><b>140</b><span>接入点位</span></div>
+            <div class="kpi g"><b>92%</b><span>正常率</span></div>
+          </div>
+          <div class="gls">整体正常率<div class="bar"><i></i></div>92%</div>
+          <div class="kpi-2" style="margin-top:9px">
+            <div class="kpi y"><b>2</b><span>一级</span></div>
+            <div class="kpi o"><b>1</b><span>二级</span></div>
+            <div class="kpi r"><b>1</b><span>三级</span></div>
+            <div class="kpi y"><b>1230</b><span>峰值(V)</span></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 中列：厂区概览卡片墙（替换原「全点位采样与告警统计」） -->
+      <section class="panel">
+        <div class="ph">
+          <span class="pt">各厂区正常 / 异常概览 <small style="color:#5f7691;font-weight:400;margin-left:6px">点击卡片查看厂区点位</small></span>
+          <small>正常 129 · 预警 5 · 报警 2 · 离线 4</small>
+        </div>
+        <div class="pb">
+          <div class="grid-area">
+            <!-- 正常厂区 -->
+            <div class="acard">
+              <div class="ac-head"><span class="ac-name">白云厂</span><span class="ac-code">BY</span><span class="ac-total">32 台</span></div>
+              <div class="ac-mid"><div class="ac-rate">94<i>%</i></div><div class="ac-cap">正常率</div></div>
+              <div class="seg"><i class="n" style="width:94%"></i><i class="o" style="width:6%"></i></div>
+              <div class="ac-foot"><span class="c-n"><b>30</b>正常</span><span class="c-w"><b>0</b>预警</span><span class="c-a"><b>0</b>报警</span><span class="c-o"><b>2</b>离线</span></div>
+              <div class="click-hint">详情 ›</div>
+            </div>
+            <!-- 异常厂区 -->
+            <div class="acard bad">
+              <div class="ac-badge">3 项异常</div>
+              <div class="ac-head"><span class="ac-name">液晶厂</span><span class="ac-code">CELL</span><span class="ac-total">28 台</span></div>
+              <div class="ac-mid"><div class="ac-rate">82<i>%</i></div><div class="ac-cap">正常率</div></div>
+              <div class="seg"><i class="n" style="width:82%"></i><i class="w" style="width:7%"></i><i class="a" style="width:4%"></i><i class="o" style="width:7%"></i></div>
+              <div class="ac-foot"><span class="c-n"><b>23</b>正常</span><span class="c-w"><b>2</b>预警</span><span class="c-a"><b>1</b>报警</span><span class="c-o"><b>2</b>离线</span></div>
+              <div class="click-hint">详情 ›</div>
+            </div>
+
+            <div class="acard">
+              <div class="ac-head"><span class="ac-name">阵列厂</span><span class="ac-code">ARRAY</span><span class="ac-total">26 台</span></div>
+              <div class="ac-mid"><div class="ac-rate">100<i>%</i></div><div class="ac-cap">正常率</div></div>
+              <div class="seg"><i class="n" style="width:100%"></i></div>
+              <div class="ac-foot"><span class="c-n"><b>26</b>正常</span><span class="c-w"><b>0</b>预警</span><span class="c-a"><b>0</b>报警</span><span class="c-o"><b>0</b>离线</span></div>
+              <div class="click-hint">详情 ›</div>
+            </div>
+            <div class="acard bad">
+              <div class="ac-badge">2 项异常</div>
+              <div class="ac-head"><span class="ac-name">彩膜厂</span><span class="ac-code">CF</span><span class="ac-total">22 台</span></div>
+              <div class="ac-mid"><div class="ac-rate">86<i>%</i></div><div class="ac-cap">正常率</div></div>
+              <div class="seg"><i class="n" style="width:86%"></i><i class="w" style="width:9%"></i><i class="a" style="width:5%"></i></div>
+              <div class="ac-foot"><span class="c-n"><b>19</b>正常</span><span class="c-w"><b>2</b>预警</span><span class="c-a"><b>1</b>报警</span><span class="c-o"><b>0</b>离线</span></div>
+              <div class="click-hint">详情 ›</div>
+            </div>
+
+            <div class="acard">
+              <div class="ac-head"><span class="ac-name">光伏厂</span><span class="ac-code">PV</span><span class="ac-total">14 台</span></div>
+              <div class="ac-mid"><div class="ac-rate">93<i>%</i></div><div class="ac-cap">正常率</div></div>
+              <div class="seg"><i class="n" style="width:93%"></i><i class="w" style="width:7%"></i></div>
+              <div class="ac-foot"><span class="c-n"><b>13</b>正常</span><span class="c-w"><b>1</b>预警</span><span class="c-a"><b>0</b>报警</span><span class="c-o"><b>0</b>离线</span></div>
+              <div class="click-hint">详情 ›</div>
+            </div>
+            <div class="acard">
+              <div class="ac-head"><span class="ac-name">检测厂</span><span class="ac-code">DET</span><span class="ac-total">12 台</span></div>
+              <div class="ac-mid"><div class="ac-rate">92<i>%</i></div><div class="ac-cap">正常率</div></div>
+              <div class="seg"><i class="n" style="width:92%"></i><i class="o" style="width:8%"></i></div>
+              <div class="ac-foot"><span class="c-n"><b>11</b>正常</span><span class="c-w"><b>0</b>预警</span><span class="c-a"><b>0</b>报警</span><span class="c-o"><b>1</b>离线</span></div>
+              <div class="click-hint">详情 ›</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 右列：上半对比图（高度减半）+ 下半排行 -->
+      <aside class="right-col">
+        <section class="panel">
+          <div class="ph">
+            <span class="pt">各厂区静电值对比</span>
+            <small>当前最高 / 近2分钟峰值</small>
+          </div>
+          <div class="pb">
+            <div class="bars">
+              <div class="bgroup"><div class="bpair"><i class="cur" style="height:38%"></i><i class="peak" style="height:52%"></i></div><em>BY</em></div>
+              <div class="bgroup"><div class="bpair"><i class="cur" style="height:72%"></i><i class="peak" style="height:88%"></i></div><em>CELL</em></div>
+              <div class="bgroup"><div class="bpair"><i class="cur" style="height:26%"></i><i class="peak" style="height:34%"></i></div><em>ARRAY</em></div>
+              <div class="bgroup"><div class="bpair"><i class="cur" style="height:55%"></i><i class="peak" style="height:70%"></i></div><em>CF</em></div>
+              <div class="bgroup"><div class="bpair"><i class="cur" style="height:20%"></i><i class="peak" style="height:28%"></i></div><em>PV</em></div>
+              <div class="bgroup"><div class="bpair"><i class="cur" style="height:44%"></i><i class="peak" style="height:60%"></i></div><em>DET</em></div>
+              <div class="bgroup"><div class="bpair"><i class="cur" style="height:31%"></i><i class="peak" style="height:40%"></i></div><em>TEST</em></div>
+              <div class="bgroup"><div class="bpair"><i class="cur" style="height:18%"></i><i class="peak" style="height:24%"></i></div><em>RSC</em></div>
+            </div>
+          </div>
+        </section>
+        <section class="panel">
+          <div class="ph"><span class="pt">厂区异常排行</span><small>按异常点位数</small></div>
+          <div class="pb">
+            <div class="rank">
+              <div class="rrow"><span>液晶厂</span><div class="rbar"><i style="width:100%;background:linear-gradient(90deg,#fda4af,#fb7185)"></i></div><em>3</em></div>
+              <div class="rrow"><span>彩膜厂</span><div class="rbar"><i style="width:66%;background:linear-gradient(90deg,#fdba74,#fb923c)"></i></div><em>2</em></div>
+              <div class="rrow"><span>光伏厂</span><div class="rbar"><i style="width:33%;background:linear-gradient(90deg,#fde68a,#fbbf24)"></i></div><em>1</em></div>
+              <div class="rrow"><span>白云厂</span><div class="rbar"><i style="width:0%"></i></div><em>0</em></div>
+              <div class="rrow"><span>阵列厂</span><div class="rbar"><i style="width:0%"></i></div><em>0</em></div>
+              <div class="rrow"><span>检测厂</span><div class="rbar"><i style="width:0%"></i></div><em>0</em></div>
+            </div>
+          </div>
+        </section>
+      </aside>
+    </div>
+
+    <!-- 底部表格保持现状 -->
+    <div class="bottom">
+      <section class="panel">
+        <div class="ph"><span class="pt">实时点位静电数据</span><small>点击行查看详情</small></div>
+        <div class="pb" style="padding:0;overflow:auto">
+          <table>
+            <thead><tr><th>点位名称</th><th>通道ID</th><th>静电值(V)</th><th>状态</th><th>温度</th><th>湿度</th><th>时间</th></tr></thead>
+            <tbody>
+              <tr><td>CELL-ESD03</td><td>ESD-13</td><td>1230</td><td><span class="tag a">三级报警</span></td><td>26.4</td><td>48</td><td>14:32:05</td></tr>
+              <tr><td>CF-ESD07</td><td>ESD-21</td><td>680</td><td><span class="tag w">二级预警</span></td><td>25.8</td><td>51</td><td>14:32:04</td></tr>
+              <tr><td>BY-ESD01</td><td>ESD-01</td><td>210</td><td><span class="tag ok">正常</span></td><td>24.9</td><td>46</td><td>14:32:04</td></tr>
+              <tr><td>ARRAY-ESD02</td><td>ESD-31</td><td>96</td><td><span class="tag ok">正常</span></td><td>25.1</td><td>47</td><td>14:32:03</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+      <section class="panel">
+        <div class="ph"><span class="pt">实时离线点位</span><small style="color:#ff6273">4</small></div>
+        <div class="pb" style="padding:0;overflow:auto">
+          <table>
+            <thead><tr><th>点位名称</th><th>通道ID</th><th>链路</th><th>最后更新</th></tr></thead>
+            <tbody>
+              <tr><td>CELL-ESD11</td><td>ESD-19</td><td>L2</td><td>14:29:51</td></tr>
+              <tr><td>BY-ESD09</td><td>ESD-08</td><td>L3</td><td>14:30:02</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <div class="notes">
+    <div class="note"><b>① 中列「厂区卡片墙」</b>每个厂区一张卡：<u>正常率大数字</u> + 四段占比条（正常/预警/报警/离线）+ 四个计数。异常厂区整卡描边变红、右上角挂「N 项异常」角标，扫一眼就知道先看哪。</div>
+    <div class="note"><b>② 右列高度减半</b>「各厂区静电值对比」压到 44% 高度，柱状对比依旧完整（8 个厂区横向排开）。腾出的下半区放<u>厂区异常排行</u>，与左侧卡片形成「谁有问题 → 问题多大」的呼应。</div>
+    <div class="note"><b>③ 点击卡片</b>进入页面 ② 厂区详情弹窗，仿「多路静电监测 · 实时监测」：KPI 行 → 点位明细表 → 仪表盘 + 实时趋势。左列总览 KPI、底部两张表保持现状不动。</div>
+  </div>
+</div>
+
+<!-- ================= 页面2：厂区详情弹窗 ================= -->
+<div class="page" id="p2">
+  <div class="mask">
+    <div class="modal">
+      <div class="mh">
+        <div class="t">🏭 液晶厂（CELL）<em>28 个点位 · 正常率 82% · 2 条链路</em></div>
+        <div style="display:flex;gap:8px;align-items:center">
+          <span class="tag w">2 预警</span><span class="tag a">1 报警</span><span class="tag o">2 离线</span>
+          <div class="x">✕</div>
+        </div>
+      </div>
+      <div class="mb">
+        <!-- KPI 行，仿实时监测 tab -->
+        <div class="mkpis">
+          <div class="mk c"><span>点位数</span><b>28</b></div>
+          <div class="mk g"><span>正常</span><b>23</b></div>
+          <div class="mk y"><span>预警</span><b>2</b></div>
+          <div class="mk r"><span>报警</span><b>1</b></div>
+          <div class="mk d"><span>离线</span><b>2</b></div>
+          <div class="mk r"><span>最高等级</span><b>三级</b></div>
+        </div>
+
+        <!-- 点位明细表 -->
+        <div class="mtbl">
+          <table>
+            <thead><tr><th>点位名称</th><th>通道ID</th><th>从站</th><th>静电压(V)</th><th>状态</th><th>温度</th><th>湿度</th><th>更新时间</th></tr></thead>
+            <tbody>
+              <tr class="sel"><td>CELL-ESD03</td><td>ESD-13</td><td>3</td><td style="color:#fb7185;font-weight:700">1230</td><td><span class="tag a">三级报警</span></td><td>26.4</td><td>48</td><td>14:32:05</td></tr>
+              <tr><td>CELL-ESD07</td><td>ESD-15</td><td>7</td><td style="color:#fbbf24">640</td><td><span class="tag w">二级预警</span></td><td>25.8</td><td>51</td><td>14:32:04</td></tr>
+              <tr><td>CELL-ESD12</td><td>ESD-20</td><td>12</td><td style="color:#fbbf24">520</td><td><span class="tag w">一级预警</span></td><td>25.3</td><td>49</td><td>14:32:04</td></tr>
+              <tr><td>CELL-ESD01</td><td>ESD-11</td><td>1</td><td>180</td><td><span class="tag ok">正常</span></td><td>24.9</td><td>46</td><td>14:32:04</td></tr>
+              <tr><td>CELL-ESD02</td><td>ESD-12</td><td>2</td><td>95</td><td><span class="tag ok">正常</span></td><td>25.0</td><td>47</td><td>14:32:03</td></tr>
+              <tr><td>CELL-ESD05</td><td>ESD-14</td><td>5</td><td>230</td><td><span class="tag ok">正常</span></td><td>25.2</td><td>47</td><td>14:32:03</td></tr>
+              <tr><td>CELL-ESD11</td><td>ESD-19</td><td>11</td><td>--</td><td><span class="tag o">离线</span></td><td>--</td><td>--</td><td>14:29:51</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- 仪表盘 + 实时趋势 -->
+        <div class="mbottom">
+          <div class="gcard">
+            <div class="h"><span>单路详情</span><span>CELL-ESD03</span></div>
+            <svg viewBox="0 0 220 86" width="100%" height="86">
+              <path d="M20 78 A90 90 0 0 1 200 78" fill="none" stroke="rgba(56,189,248,.14)" stroke-width="10" stroke-linecap="round"/>
+              <path d="M20 78 A90 90 0 0 1 200 78" fill="none" stroke="url(#g1)" stroke-width="10" stroke-linecap="round"
+                    stroke-dasharray="283" stroke-dashoffset="70"/>
+              <defs><linearGradient id="g1" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0" stop-color="#22d3ee"/><stop offset=".55" stop-color="#fbbf24"/><stop offset="1" stop-color="#fb7185"/>
+              </linearGradient></defs>
+              <text x="110" y="52" text-anchor="middle" fill="#5f7691" font-size="9">0 — 3000 V</text>
+            </svg>
+            <div class="gval">1230<i>V</i></div>
+            <div class="glvl">三级报警 · 阈值 1000V</div>
+            <div class="gorb">
+              <div><b>26.4</b>温度 ℃</div>
+              <div><b>48</b>湿度 %</div>
+            </div>
+          </div>
+          <div class="tcard">
+            <div class="h"><span>实时趋势（最近 60 点）</span><span>管控线 500 / 1000 / 2500 V</span></div>
+            <svg viewBox="0 0 700 170" width="100%" height="100%" preserveAspectRatio="none">
+              <line x1="0" y1="120" x2="700" y2="120" stroke="#22d3ee" stroke-dasharray="4 4" stroke-opacity=".35"/>
+              <line x1="0" y1="70" x2="700" y2="70" stroke="#fbbf24" stroke-dasharray="4 4" stroke-opacity=".35"/>
+              <line x1="0" y1="28" x2="700" y2="28" stroke="#fb7185" stroke-dasharray="4 4" stroke-opacity=".35"/>
+              <polyline fill="none" stroke="#22d3ee" stroke-width="2"
+                points="0,140 40,135 80,142 120,128 160,133 200,120 240,96 280,110 320,86 360,104 400,72 440,90 480,54 520,78 560,40 600,62 640,28 700,34"/>
+              <circle cx="640" cy="28" r="3.5" fill="#fb7185"/>
+            </svg>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="notes">
+    <div class="note"><b>① 顶部 KPI 行</b>点位数 / 正常 / 预警 / 报警 / 离线 / 最高等级，与「多路静电监测 · 实时监测」一致，进弹窗先看结论。</div>
+    <div class="note"><b>② 点位明细表</b>只列该厂区点位，异常行电压用红/黄着色，点击行切换下方仪表盘；滚动区独立，表头固定。</div>
+    <div class="note"><b>③ 仪表盘 + 趋势</b>左卡沿用现有点位详情（弧线 + 大数字 + 等级 + 温湿度），右卡实时曲线带三条管控线，快速判断是否越线。</div>
+  </div>
+</div>
+
+<footer class="tip">
+  说明：本文件仅为版面原型，用于和老板确认「中列改成什么、右列怎么缩、点开厂区看什么」，确认后再改真实代码。所有颜色、字号可现场微调。
+</footer>
+
+<script>
+  document.querySelectorAll('.tab').forEach(t => t.onclick = () => {
+    document.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x === t));
+    document.querySelectorAll('.page').forEach(p => p.classList.toggle('on', p.id === t.dataset.page));
+  });
+</script>
+</body>
+</html>
