@@ -74,13 +74,18 @@ api.onData(d => {
   $('kOnline').textContent = online;
   $('kOffline').textContent = offline;
   $('kNodes').textContent = total;
-  // 正常点位率 = 正常点位(在线且无报警) / 接入点位（离线计入分母）
+  // 在线率 = 在线 / 接入点位
+  const onlineRateNum = total > 0 ? online * 100 / total : 0;
+  const onlineRateText = total > 0 ? onlineRateNum.toFixed(2) + '%' : '--';
+  $('kOnlineRate').textContent = onlineRateText;
+  $('glsOnlineText').textContent = onlineRateText;
+  $('glsBarOnline').style.width = onlineRateNum + '%';
+  // 在线点位正常率 = 正常点位(在线且无报警) / 在线点位
   const lv = [0,0,0,0];
   state.currentDevices.forEach(x => { lv[x.grade||0]++; });
   const normalCount = state.currentDevices.filter(x => x.online && (x.grade||0) === 0).length;
-  const rateNum = total > 0 ? normalCount * 100 / total : 0;
-  const rateText = total > 0 ? rateNum.toFixed(2) + '%' : '--';
-  $('kNormalRate').textContent = rateText;
+  const rateNum = online > 0 ? normalCount * 100 / online : 0;
+  const rateText = online > 0 ? rateNum.toFixed(2) + '%' : '--';
   $('glsRateText').textContent = rateText;
   $('glsBar').style.width = rateNum + '%';
 

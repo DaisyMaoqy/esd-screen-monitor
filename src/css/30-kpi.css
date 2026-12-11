@@ -17,8 +17,13 @@
 .kpi-card.c-gray{color:#94a3b8}.kpi-card.c-gray .kpi-icon{border-color:rgba(148,163,184,.48);box-shadow:0 0 16px rgba(148,163,184,.14),inset 0 0 12px rgba(148,163,184,.12)}
 .kpi-num{font-size:calc(22px * var(--cs,1));font-weight:700;color:#f0fdff;line-height:1;font-variant-numeric:tabular-nums}
 .kpi-lbl{font-size:calc(12px * var(--cs,1));line-height:1.1;color:#8db5c9;letter-spacing:calc(1px * var(--cs,1));white-space:nowrap}
-.has-footer .panel-body{position:relative;padding-bottom:22px}
-.gls-footer{position:absolute;left:10px;right:10px;bottom:5px;display:flex;align-items:center;gap:8px;font-size:11px;color:#6f9bb3}
+.has-footer .panel-body{position:relative;padding-bottom:34px}
+/* 两条细条：在线率（在线÷接入）与在线点位正常率（正常÷在线） */
+.gls-footer{position:absolute;left:10px;right:10px;bottom:4px;display:flex;flex-direction:column;gap:3px;font-size:10.5px;color:#6f9bb3}
+.gls-line{display:flex;align-items:center;gap:7px;min-width:0}
+.gls-lbl{flex:none;width:74px;white-space:nowrap;color:#6f9bb3}
 .gls-bar{flex:1;height:4px;border-radius:2px;background:rgba(255,255,255,.07);overflow:hidden}
 .gls-bar span{display:block;height:100%;width:0;background:linear-gradient(90deg,#22d3ee,#4ade80);box-shadow:0 0 8px #22d3ee;transition:width .7s ease}
+.gls-line>span:last-child{flex:none;width:46px;text-align:right;font-variant-numeric:tabular-nums;color:#8db5c9}
+.gls-online .gls-bar span{background:linear-gradient(90deg,#22d3ee,#38bdf8);box-shadow:0 0 8px #38bdf8}
 

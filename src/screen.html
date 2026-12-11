@@ -51,12 +51,15 @@
             <div class="kpi-icon"><svg viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/><circle cx="12" cy="12" r="9"/></svg></div>
             <div class="kpi-num" id="kNodes">0</div><div class="kpi-lbl">接入点位</div>
           </div>
-          <div class="kpi-card c-green">
-            <div class="kpi-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 2.5 2.5L16 9"/></svg></div>
-            <div class="kpi-num" id="kNormalRate">--</div><div class="kpi-lbl">正常点位率</div>
+          <div class="kpi-card c-blue">
+            <div class="kpi-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/><circle cx="12" cy="12" r="3.2"/></svg></div>
+            <div class="kpi-num" id="kOnlineRate">--</div><div class="kpi-lbl">在线率</div>
           </div>
         </div>
-        <div class="gls-footer"><span>正常点位率</span><div class="gls-bar"><span id="glsBar"></span></div><span id="glsRateText">--</span></div>
+        <div class="gls-footer">
+          <div class="gls-line gls-online"><span class="gls-lbl">在线率</span><div class="gls-bar"><span id="glsBarOnline"></span></div><span id="glsOnlineText">--</span></div>
+          <div class="gls-line"><span class="gls-lbl">在线点位正常率</span><div class="gls-bar"><span id="glsBar"></span></div><span id="glsRateText">--</span></div>
+        </div>
         </div>
       </section>
 
