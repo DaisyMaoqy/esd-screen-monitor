@@ -285,7 +285,12 @@
   .cmp{display:none;flex:1;min-height:0;grid-template-columns:1fr 212px;gap:9px}
   .cmp.on{display:grid}
   .cmp-chart{border:1px solid var(--line);border-radius:6px;background:rgba(56,189,248,.06);padding:6px 8px;display:flex;flex-direction:column;min-height:0}
-  .cmp-chart .h{font-size:10.5px;color:var(--sub);display:flex;justify-content:space-between}
+  .cmp-chart .h{font-size:10.5px;color:var(--sub);display:flex;justify-content:space-between;align-items:center;gap:8px}
+  .cmp-acts{display:flex;align-items:center;gap:6px;flex-shrink:0}
+  .cmp-hint{font-size:9.5px;color:var(--dim)}
+  .cmp-btn{padding:2px 8px;border-radius:4px;border:1px solid rgba(56,189,248,.55);background:rgba(56,189,248,.16);color:#bfeaff;font-size:9.5px;cursor:pointer;font-family:inherit;white-space:nowrap}
+  .cmp-btn:hover{background:rgba(56,189,248,.32);border-color:rgba(56,189,248,.85);color:#e6fbff}
+  .cmp-btn:active{transform:translateY(1px)}
   .cmp-chart>svg{flex:1;min-height:0;height:auto;margin-top:4px}
   .cmp-legend{border:1px solid var(--line);border-radius:6px;background:rgba(56,189,248,.06);display:flex;flex-direction:column;min-height:0;overflow:hidden}
   .cl-head{display:flex;align-items:center;justify-content:space-between;padding:7px 9px 4px;font-size:9.5px;color:var(--sub)}
@@ -666,7 +671,7 @@
   <div class="notes">
     <div class="note"><b>① 中列「厂区 / 链路卡片墙」</b>每卡只放四个放大数字：<u>设备总数 / 正常 / 异常 / 离线</u>（总数弱化，异常/离线更醒目），不做百分比、不再拆分预警与报警（统一叫「异常」）。有异常的厂区<u>左上角红色三角标</u>+标题行右侧「N 项异常」，整卡描边变红。标题行新增<u>「按厂区 / 按链路」切换</u>：层级是<u>厂区 → 链路（每厂区多条）→ 从站/通道 → 点位</u>，链路卡右上角标注所属厂区+端口；卡片多时鼠标滚轮上下滚动。</div>
     <div class="note"><b>② 右列上下 6:4</b>「各厂区静电值对比」占 6 份，柱状对比依旧完整（8 个厂区横向排开）；下 4 份是<u>厂区异常排行</u>，按<u>近 1 小时累计异常次数</u>从多到少排序（横条 + 次数，条长按最大值归一）。排行行数多时鼠标滚轮上下滚动，细滚动条 6px。</div>
-    <div class="note"><b>③ 左列补线率 + 点击卡片</b>左列总览新增<u>在线率 96%</u>（在线 ÷ 接入）与在线点位正常率两条细条，区分「在线率」与「正常率」。点卡片进入页面 ② 厂区详情弹窗；弹窗内新增<u>「点位卡片 / 多点位曲线对比」页签</u>。曲线页右侧是<u>本厂区全部 28 个点位</u>的勾选清单：按等级排序（三级→二级→一级→离线→正常）、带搜索框、每行显示等级色条 + 当前值 + 通道/从站，勾选上限 8 条、选中后曲线按序分配颜色并与清单色条一致，支持「清空」。</div>
+    <div class="note"><b>③ 左列补线率 + 点击卡片</b>左列总览新增<u>在线率 96%</u>（在线 ÷ 接入）与在线点位正常率两条细条，区分「在线率」与「正常率」。点卡片进入页面 ② 厂区详情弹窗；弹窗内新增<u>「点位卡片 / 多点位曲线对比」页签</u>。曲线页右侧是<u>本厂区全部 28 个点位</u>的勾选清单：按等级排序（三级→二级→一级→离线→正常）、带搜索框、每行显示等级色条 + 当前值 + 通道/从站，勾选上限 8 条、选中后曲线按序分配颜色并与清单色条一致，支持「清空」。曲线区右上角支持<u>导出图片（PNG，SVG 经 canvas 渲染）</u>与<u>导出数据（CSV，与曲线同一序列，带 BOM）</u>。</div>
   </div>
 </div>
 
@@ -855,7 +860,14 @@
         <!-- v3：多点位曲线对比（右侧为本厂区全部点位的勾选清单，上限 8 条） -->
         <div class="cmp" id="paneCurve">
           <div class="cmp-chart">
-            <div class="h"><span>实时趋势对比（最近 60 点）</span><span>管控线 ±500 / ±1000 / ±1500 V</span></div>
+            <div class="h">
+              <span>实时趋势对比（最近 60 点）</span>
+              <span class="cmp-acts">
+                <span class="cmp-hint">管控线 ±500 / ±1000 / ±1500 V</span>
+                <button class="cmp-btn" id="cmpPng" type="button">⤓ 导出图片</button>
+                <button class="cmp-btn" id="cmpCsv" type="button">⤓ 导出数据</button>
+              </span>
+            </div>
             <svg viewBox="0 0 700 190" width="100%" height="100%" preserveAspectRatio="none">
               <line x1="0" y1="132" x2="700" y2="132" stroke="#22d3ee" stroke-dasharray="4 4" stroke-opacity=".3"/>
               <line x1="0" y1="96" x2="700" y2="96" stroke="#fbbf24" stroke-dasharray="4 4" stroke-opacity=".3"/>
@@ -1126,19 +1138,23 @@
   let cmpSel = ['CELL-ESD03', 'CELL-ESD07', 'CELL-ESD12', 'CELL-ESD01', 'CELL-ESD02'];
   const fmtV = (v) => v == null ? '--' : (v > 0 ? '+' + v : String(v)) + 'V';
   const sortedPts = [...CMP_POINTS].sort((a, b) => GRADE_ORDER[a.g] - GRADE_ORDER[b.g] || (b.v || 0) - (a.v || 0));
+  // 曲线与导出数据共用同一序列：13 个点、5 秒一个（最近 60 秒），离线点位返回 null
+  const CMP_N = 13, CMP_STEP = 5000;
+  const cmpSeries = (p, i) => Array.from({ length: CMP_N }, (_, k) => {
+    if (!p || p.v == null) return null;
+    return Math.round(p.v + Math.sin((k + i * 1.7) * 0.85) * 80);
+  });
   const buildCmpLines = () => {
     if (!cmpSvg) return;
     cmpSvg.querySelectorAll('polyline').forEach(p => p.remove());
     cmpSel.forEach((name, i) => {
       const p = CMP_POINTS.find(x => x.n === name);
       if (!p) return;
-      const val = p.v == null ? 0 : p.v;
-      const pts = [];
-      for (let k = 0; k < 13; k++) {
-        const wave = Math.sin((k + i * 1.7) * 0.85) * 3;
-        const y = 100 - (val / 2000) * 74 + wave;
-        pts.push(`${Math.round(k * 58.3)},${Math.max(8, Math.min(186, Math.round(y)))}`);
-      }
+      const vals = cmpSeries(p, i);
+      const pts = vals.map((v, k) => {
+        const y = 100 - ((v == null ? 0 : v) / 2000) * 74;
+        return `${Math.round(k * (700 / (CMP_N - 1)))},${Math.max(8, Math.min(186, Math.round(y)))}`;
+      });
       const pl = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
       pl.setAttribute('points', pts.join(' '));
       pl.setAttribute('fill', 'none');
@@ -1147,6 +1163,61 @@
       pl.setAttribute('stroke-linejoin', 'round');
       cmpSvg.appendChild(pl);
     });
+  };
+  // 导出：图片（SVG → canvas → PNG）与数据（CSV，带 BOM）
+  const pad2 = (n) => String(n).padStart(2, '0');
+  const stampOf = (d) => `${d.getFullYear()}${pad2(d.getMonth() + 1)}${pad2(d.getDate())}_${pad2(d.getHours())}${pad2(d.getMinutes())}`;
+  const fmtDT = (d) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())} ${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}`;
+  const downloadBlob = (blob, filename) => {
+    const a = document.createElement('a');
+    const url = URL.createObjectURL(blob);
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+  };
+  const exportCmpPng = () => {
+    if (!cmpSvg) return;
+    const W = 1400, H = 380;
+    const clone = cmpSvg.cloneNode(true);
+    clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+    clone.setAttribute('width', W);
+    clone.setAttribute('height', H);
+    const bg = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+    bg.setAttribute('width', '700');
+    bg.setAttribute('height', '190');
+    bg.setAttribute('fill', '#0c2237');
+    clone.insertBefore(bg, clone.firstChild);
+    const xml = new XMLSerializer().serializeToString(clone);
+    const img = new Image();
+    img.onload = () => {
+      const cv = document.createElement('canvas');
+      cv.width = W;
+      cv.height = H;
+      const ctx = cv.getContext('2d');
+      ctx.drawImage(img, 0, 0, W, H);
+      cv.toBlob((b) => { if (b) downloadBlob(b, `多点位曲线对比_${stampOf(new Date())}.png`); }, 'image/png');
+    };
+    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(xml);
+  };
+  const exportCmpCsv = () => {
+    const now = Date.now();
+    const picked = cmpSel.map((name) => CMP_POINTS.find(x => x.n === name)).filter(Boolean);
+    if (!picked.length) return;
+    const head = ['时间', ...picked.map(p => `${p.n}(${p.ch} · 从站 ${p.st}) 静电压(V)`)];
+    const rows = [];
+    for (let k = 0; k < CMP_N; k++) {
+      const t = new Date(now - (CMP_N - 1 - k) * CMP_STEP);
+      const cells = picked.map((p, i) => {
+        const v = cmpSeries(p, i)[k];
+        return v == null ? '' : String(v);
+      });
+      rows.push([fmtDT(t), ...cells]);
+    }
+    const csv = [head, ...rows].map(r => r.map(c => /[",\n]/.test(c) ? `"${c.replace(/"/g, '""')}"` : c).join(',')).join('\r\n');
+    downloadBlob(new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' }), `多点位曲线对比_${stampOf(new Date())}.csv`);
   };
   const renderCmp = () => {
     if (!clList) return;
@@ -1175,6 +1246,10 @@
     };
     clSearch.oninput = renderCmp;
     document.getElementById('clClear').onclick = () => { cmpSel = []; renderCmp(); buildCmpLines(); };
+    const pngBtn = document.getElementById('cmpPng');
+    const csvBtn = document.getElementById('cmpCsv');
+    if (pngBtn) pngBtn.onclick = exportCmpPng;
+    if (csvBtn) csvBtn.onclick = exportCmpCsv;
     renderCmp();
     buildCmpLines();
   }
