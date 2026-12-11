@@ -1,0 +1,26 @@
+<!-- ========== 厂区详情弹窗（KPI 六卡 + 按链路分组的点位卡片） ========== -->
+<div class="modal-mask" id="areaDetailModal">
+  <div class="modal area-detail">
+    <div class="modal-head">
+      <div>
+        <div class="modal-title" id="adTitle">厂区详情</div>
+        <div class="modal-sub" id="adSub">--</div>
+      </div>
+      <button class="modal-close" id="adClose">✕</button>
+    </div>
+    <div class="modal-body ad-body">
+      <div class="ad-kpis">
+        <div class="ad-kpi c"><span>点位数</span><b id="adKpiTotal">0</b></div>
+        <div class="ad-kpi g"><span>正常</span><b id="adKpiNormal">0</b></div>
+        <div class="ad-kpi y"><span>一级预警</span><b id="adKpi1">0</b></div>
+        <div class="ad-kpi o"><span>二级预警</span><b id="adKpi2">0</b></div>
+        <div class="ad-kpi r"><span>三级报警</span><b id="adKpi3">0</b></div>
+        <div class="ad-kpi d"><span>离线</span><b id="adKpiOff">0</b></div>
+      </div>
+      <div class="ad-tabs" id="adTabs">
+        <span class="on" data-pane="cards">点位卡片</span>
+      </div>
+      <div class="pgrid" id="adCards"></div>
+    </div>
+  </div>
+</div>

@@ -86,27 +86,21 @@
       </section>
     </aside>
     
-    <!-- 中列：实时静电柱状图 -->
+    <!-- 中列：厂区 / 链路概览卡片墙（点击卡片查看厂区点位） -->
     <section class="col">
-      <section class="panel big-chart" style="flex:1">
+      <section class="panel" style="flex:1">
         <div class="panel-head">
-          <div style="display:flex;align-items:baseline;gap:9px;min-width:0;white-space:nowrap">
-            <span class="panel-title">全点位采样与告警统计</span>
-            <span style="font-size:10px;color:#6f9bb3">最近 120 秒 · 每 15 秒统计</span>
+          <span class="panel-title">各厂区正常 / 异常概览<span class="panel-hint">点击卡片查看厂区点位</span></span>
+          <div class="wall-tabs" id="wallTabs">
+            <span class="on" data-wall="area">按厂区</span>
+            <span data-wall="link">按链路</span>
           </div>
-          <div style="display:flex;align-items:center;gap:10px;flex-shrink:0">
-            <span style="display:flex;align-items:center;gap:4px;font-size:11px;color:#8db5c9;white-space:nowrap"><i style="width:10px;height:10px;background:linear-gradient(180deg,#67e8f9,#0284c7);border-radius:2px;display:inline-block"></i>采样记录数</span>
-            <span style="display:flex;align-items:center;gap:4px;font-size:11px;color:#8db5c9;white-space:nowrap"><i style="width:10px;height:10px;background:linear-gradient(180deg,#fdba74,#ea580c);border-radius:2px;display:inline-block"></i>告警记录数</span>
+          <small class="wall-sum" id="wallSummary">正常 0 · 异常 0 · 离线 0</small>
+        </div>
+        <div class="panel-body wall-body">
+          <div class="grid-area" id="areaWall">
+            <div class="area-track" id="areaTrack"></div>
           </div>
-        </div>
-        <div class="sensor-chips" id="mainSensorStrip">
-          <span class="sensor-chip">点位 <b id="msPoint">--</b></span>
-          <span class="sensor-chip">静电值 <b id="msValue" class="lv-blue">--</b></span>
-          <span class="sensor-chip">温度 <b id="msTemp">--</b></span>
-          <span class="sensor-chip">湿度 <b id="msHum">--</b></span>
-        </div>
-        <div class="panel-body">
-          <canvas id="mainChart" class="trend-canvas"></canvas>
         </div>
       </section>
     </section>
@@ -173,6 +167,7 @@
 <!-- @include partials/modals/storage-modal.html -->
 <!-- @include partials/modals/config-modal.html -->
 <!-- @include partials/modals/area-modal.html -->
+<!-- @include partials/modals/area-detail-modal.html -->
 
 <script src="../lib/echarts.min.js"></script>
 <script src="../out/app.js"></script>

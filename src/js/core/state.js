@@ -23,8 +23,11 @@ export const state = {
   // ---- 详情弹窗 ----
   activeDeviceId: null,
 
+  // ---- 厂区卡片墙 / 厂区详情弹窗 ----
+  wallMode: 'area',       // area | link
+  areaDetail: null,       // { mode, key } 当前打开的厂区/链路详情
+
   // ---- 图表实例与尺寸 ----
-  mainChartCanvas: null,
   rtChart: null,
   rtChartW: 0,
   rtChartH: 0,

@@ -1,0 +1,54 @@
+/* ========== 中列：厂区 / 链路概览卡片墙 ========== */
+.panel-head .panel-hint{font-size:10px;color:#6f9bb3;font-weight:400;margin-left:8px;letter-spacing:0}
+.wall-tabs{display:flex;gap:4px;margin-left:auto;margin-right:10px;flex:none}
+.wall-tabs span{
+  padding:1px 10px;border-radius:4px;font-size:10px;color:#8db5c9;user-select:none;cursor:pointer;
+  border:1px solid rgba(56,189,248,.24);background:rgba(56,189,248,.08);transition:.15s
+}
+.wall-tabs span:hover{border-color:rgba(56,189,248,.55);color:#bfeaff}
+.wall-tabs span.on{background:linear-gradient(135deg,rgba(34,211,238,.85),rgba(14,165,233,.85));color:#001e3c;font-weight:700;border-color:transparent}
+.wall-sum{flex:none;font-size:10.5px;color:#7fa8d4;white-space:nowrap}
+
+.wall-body{padding:clamp(4px,.4vw,8px) !important;overflow:hidden;display:flex;min-height:0}
+.grid-area{
+  flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;padding:1px;
+  scrollbar-width:thin;scrollbar-color:rgba(56,189,248,.35) transparent
+}
+.grid-area::-webkit-scrollbar{width:6px}
+.grid-area::-webkit-scrollbar-thumb{background:rgba(56,189,248,.3);border-radius:3px}
+.grid-area::-webkit-scrollbar-thumb:hover{background:rgba(56,189,248,.55)}
+.grid-area::-webkit-scrollbar-track{background:transparent}
+
+.area-track{display:grid;grid-template-columns:1fr 1fr;gap:8px;align-content:start;padding:2px 2px 3px}
+.wall-empty{grid-column:1/-1;text-align:center;color:#5f7691;font-size:11px;padding:40px 0}
+
+.acard{
+  position:relative;border:1px solid rgba(56,189,248,.24);border-radius:8px;padding:8px 10px 6px 12px;
+  background:linear-gradient(160deg,rgba(56,189,248,.16),rgba(26,62,96,.6));
+  display:flex;flex-direction:column;justify-content:space-between;cursor:pointer;
+  transition:.18s;min-height:78px;min-width:0
+}
+.acard:hover{border-color:rgba(34,211,238,.75);box-shadow:0 0 0 2px rgba(34,211,238,.28),0 8px 26px rgba(0,0,0,.35)}
+.acard.bad{border-color:rgba(251,113,133,.55);background:linear-gradient(160deg,rgba(251,113,133,.22),rgba(74,28,42,.55))}
+/* 异常厂区左上角红三角标 */
+.acard.bad::after{
+  content:"";position:absolute;left:0;top:0;border-top:15px solid #fb7185;border-right:15px solid transparent;
+  border-radius:7px 0 0 0;pointer-events:none
+}
+.ac-head{display:flex;align-items:baseline;gap:7px;min-width:0}
+.ac-name{font-size:15px;font-weight:700;color:#e6fbff;letter-spacing:.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ac-code{flex:none;font-size:10px;color:#7fa8d4;border:1px solid rgba(56,189,248,.24);border-radius:3px;padding:0 4px;white-space:nowrap}
+.ac-flag{margin-left:auto;flex:none;font-size:9.5px;font-weight:700;color:#fb7185;white-space:nowrap}
+.ac-nums{display:grid;grid-template-columns:repeat(4,1fr);gap:2px;flex:1;align-items:center;margin-top:2px}
+.an{text-align:center;position:relative;min-width:0}
+.an+.an::before{content:"";position:absolute;left:0;top:14%;height:72%;width:1px;background:rgba(56,189,248,.2)}
+.an b{display:block;font-size:clamp(18px,1.6vw,28px);font-weight:800;line-height:1.02;letter-spacing:-1px;font-variant-numeric:tabular-nums}
+.an span{font-size:9px;color:#7fa8d4;letter-spacing:.5px;white-space:nowrap}
+.an.t b{color:#a8c7de;font-weight:700}
+.an.g b{color:#4ade80}
+.an.r b{color:#fb7185}
+.an.o b{color:#a9bacd}
+.an.zero b{color:#63809e}
+.acard.bad .an.r b{text-shadow:0 0 14px rgba(251,113,133,.55)}
+.click-hint{position:absolute;right:9px;bottom:5px;font-size:9.5px;color:rgba(157,196,232,.72);opacity:0;transition:opacity .18s}
+.acard:hover .click-hint{opacity:1}

@@ -10,7 +10,8 @@ import { updateTicker } from './features/ticker.js';
 import { getAudioCtx, maybeBuzz, updateBuzzerBtn } from './features/buzzer.js';
 import { initLinkModal, renderLinkStatus } from './features/links.js';
 import { renderDataTable, renderOfflineTable, initTableAutoScroll } from './features/tables.js';
-import { drawMainTrend } from './features/main-trend.js';
+import { initAreaWall, renderAreaWall } from './features/area-wall.js';
+import { initAreaDetail, renderAreaDetail } from './features/area-detail.js';
 import { drawRealtimeChart, initDetailModal, openDetail, updateRealtimeDetail } from './features/detail.js';
 import { initHistoryControls, showHistoryFrame } from './features/history.js';
 import { initStorageModal } from './features/storage.js';
@@ -119,7 +120,8 @@ api.onData(d => {
   renderLinkStatus(state.lastLinks);
   renderDataTable();
   renderOfflineTable();
-  drawMainTrend();
+  renderAreaWall();
+  if(state.areaDetail) renderAreaDetail();
   drawFactoryBar();
   updateTicker();
 
@@ -171,7 +173,7 @@ window.showHistoryFrame = showHistoryFrame;
 
 // ---------- 初始化 ----------
 // KPI 卡片自适应缩放：圆环54 + 数字22 + 标签14 + 间距 ≈ 94px，按实际行高等比缩放
-window.addEventListener('resize', () => { fitStatCards(); drawMainTrend(); drawFactoryBar(); if(state.activeDeviceId) drawRealtimeChart(state.activeDeviceId); });
+window.addEventListener('resize', () => { fitStatCards(); drawFactoryBar(); if(state.activeDeviceId) drawRealtimeChart(state.activeDeviceId); });
 fitStatCards();
 setTimeout(fitStatCards, 300);
 // 预加载配置（链路弹窗 renderLinkModal 依赖 window.currentConfig）
@@ -184,6 +186,8 @@ initHistoryControls();
 initStorageModal();
 initConfigModal();
 initTableAutoScroll();
+initAreaWall();
+initAreaDetail();
 
 // ========== 各厂区静电值对比柱状图 ==========
 // 按 label 前缀分组：BY- / CELL- / ARRAY- / CF- / PV- / DET- / TEST- / RSC- / 默认Lx

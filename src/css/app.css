@@ -3,6 +3,7 @@
 @import "./20-layout.css";
 @import "./30-kpi.css";
 @import "./40-bigchart.css";
+@import "./40-area-wall.css";
 @import "./50-tables.css";
 @import "./60-modal.css";
 @import "./61-detail-gauge.css";
@@ -10,6 +11,7 @@
 @import "./63-history-table.css";
 @import "./64-storage.css";
 @import "./65-factory-bar.css";
+@import "./66-area-detail.css";
 @import "./70-animations.css";
 @import "./80-ticker.css";
 @import "./90-utilities.css";

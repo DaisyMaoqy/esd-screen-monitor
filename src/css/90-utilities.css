@@ -2,9 +2,6 @@
 /* 表格可滚动，滚动条使用上方统一科技青样式 */
 .table-scroll{overflow-y:auto;flex:1;min-height:0}
 
-/* 柱状图/折线图 SVG */
-.big-chart svg{width:100%;height:100%;display:block}
-
 /* ========== 全局轻提示（core/toast.js 调用） ========== */
 .app-toast{
   position:fixed;left:50%;top:50%;z-index:200;max-width:420px;
@@ -25,7 +22,6 @@
   .main{grid-template-columns:minmax(0,1fr) !important;grid-auto-rows:auto}
   .main>.col{display:contents}
   .main .panel{min-height:250px}
-  .main .big-chart{min-height:340px}
   .bottom-row{flex-direction:column !important}
   .bottom-row>.panel{flex:none !important;min-height:280px}
   .modal{width:96vw;height:94vh}
