@@ -6,9 +6,9 @@ const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('screenApi', {
   // 配置
   getConfig: () => ipcRenderer.invoke('get-config'),
-  setConfig: (cfg) => ipcRenderer.send('set-config', cfg),
+  setConfig: (cfg) => ipcRenderer.invoke('set-config', cfg),
   restoreConfigBackup: () => ipcRenderer.invoke('restore-config-backup'),
-  setAreas: (areas) => ipcRenderer.send('set-areas', areas),
+  setAreas: (areas) => ipcRenderer.invoke('set-areas', areas),
   testLink: (opts) => ipcRenderer.invoke('test-link', opts),
   
   // 采集控制

@@ -2,6 +2,7 @@ import { state } from './core/state.js';
 import { MAX_TREND } from './core/constants.js';
 import { $ } from './core/dom.js';
 import { api } from './core/api.js';
+import { showToast } from './core/toast.js';
 
 // ---------- feature 模块 ----------
 import { updateClock } from './features/clock.js';
@@ -51,7 +52,13 @@ $('buzzerBtn').onclick = async () => {
     c.buzzer = state.buzzCfg;
     state.cfgCurrent = c;
     window.currentConfig = c;
-    await api.setConfig(c);
+    const res = await api.setConfig(c);
+    if(res && res.ok === false){
+      // 保存被主进程拒绝：回滚开关状态，避免界面与实际配置不一致
+      state.buzzCfg.enabled = !state.buzzCfg.enabled;
+      updateBuzzerBtn();
+      showToast(res.error || '蜂鸣设置保存失败');
+    }
   }catch(e){ console.error('蜂鸣开关保存失败', e); }
 };
 

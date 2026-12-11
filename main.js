@@ -276,6 +276,76 @@ function normalizeConfig(raw) {
   return cfg;
 }
 
+// ---------- IPC 入参校验（渲染层不可信，主进程统一兜底） ----------
+const MAX_QUERY_POINTS = 20000;   // 单次历史查询返回上限
+const MAX_RANGE_DAYS = 400;       // 单次查询时间跨度上限
+
+function toInt(v, def) {
+  const n = Number(v);
+  return Number.isFinite(n) ? Math.trunc(n) : def;
+}
+
+// 配置硬校验：只拦截会导致数据异常的错误，不做静默修正，返回错误列表（空数组表示通过）
+function validateConfig(raw) {
+  const errors = [];
+  const src = raw && typeof raw === 'object' ? raw : null;
+  if (!src) return ['配置内容为空'];
+  if (!Array.isArray(src.links) || !src.links.length) {
+    errors.push('至少保留一条链路');
+  } else {
+    // 用链路自身的 linkId（如 L5）而不是数组下标编号：界面标题显示的就是 linkId，
+    // 用下标会出现“提示说链路 2、实际看到的是 L5”的错位
+    const devSeen = new Map();   // deviceId → 首次出现的位置描述
+    const linkSeen = new Set();  // 链路标识去重
+    src.links.forEach((l, li) => {
+      const linkId = String((l && l.linkId) || '').trim() || `L${li + 1}`;
+      const tag = `链路 ${linkId}`;
+      if (linkSeen.has(linkId)) errors.push(`${tag}：链路标识重复`);
+      else linkSeen.add(linkId);
+      const host = String((l && l.host) || '').trim();
+      if (!host) errors.push(`${tag}：地址不能为空`);
+      const port = toInt(l && l.port, NaN);
+      if (!(port >= 1 && port <= 65535)) errors.push(`${tag}：端口需在 1-65535`);
+      const interval = toInt(l && l.interval, NaN);
+      if (!(interval >= 200)) errors.push(`${tag}：采样间隔不能小于 200ms`);
+      const slaves = (l && Array.isArray(l.slaves)) ? l.slaves : [];
+      slaves.forEach((s, si) => {
+        const sid = toInt(s && s.slave, NaN);
+        const stag = `${tag} 通道 ${si + 1}${Number.isFinite(sid) ? `（从站 ${sid}）` : ''}`;
+        if (!(sid >= 1 && sid <= 247)) errors.push(`${stag}：从站需在 1-247`);
+        const did = String((s && s.deviceId) || '').trim();
+        if (!did) errors.push(`${stag}：通道 ID 不能为空`);
+        else if (devSeen.has(did)) errors.push(`${stag}：通道 ID「${did}」与「${devSeen.get(did)}」重复`);
+        else devSeen.set(did, stag);
+        if (!String((s && s.label) || '').trim()) errors.push(`${stag}：点位名称不能为空`);
+      });
+    });
+  }
+  const seenArea = new Set();
+  const areasIn = Array.isArray(src.areas) ? src.areas : [];
+  areasIn.forEach((a, ai) => {
+    const prefix = String((a && a.prefix) || '').trim();
+    if (!prefix) errors.push(`厂区 ${ai + 1}：编码不能为空`);
+    else if (seenArea.has(prefix)) errors.push(`厂区编码「${prefix}」重复`);
+    else seenArea.add(prefix);
+  });
+  return errors;
+}
+
+function normDeviceId(v) {
+  const s = String(v == null ? '' : v).trim();
+  return s ? s.slice(0, 128) : null;
+}
+
+function normRange(startTs, endTs) {
+  let a = toInt(startTs, NaN), b = toInt(endTs, NaN);
+  if (!Number.isFinite(a) || !Number.isFinite(b)) return null;
+  if (a > b) { const t = a; a = b; b = t; }
+  const maxSpan = MAX_RANGE_DAYS * 86400000;
+  if (b - a > maxSpan) a = b - maxSpan;
+  return [a, b];
+}
+
 function loadConfig() {
   try {
     if (fs.existsSync(configPath())) {
@@ -856,7 +926,9 @@ ipcMain.handle('list-devices', () => {
   } catch (e) { return fromConfig; }
 });
 
-ipcMain.on('set-config', (e, cfg) => {
+ipcMain.handle('set-config', (e, cfg) => {
+  const errors = validateConfig(cfg);
+  if (errors.length) return { ok: false, error: errors[0], errors };
   const next = normalizeConfig(cfg);
   const linksChanged = JSON.stringify((config && config.links) || []) !== JSON.stringify(next.links);
   config = next;
@@ -870,34 +942,63 @@ ipcMain.on('set-config', (e, cfg) => {
     dirty = true;
     flushRender();
   }
+  return { ok: true };
 });
 
 ipcMain.on('collect-start', () => startAll(config));
 ipcMain.on('collect-stop', () => stopAll());
 
 // 仅更新厂区映射：不影响采集链路，无需重启采集
-ipcMain.on('set-areas', (e, areas) => {
-  config.areas = normalizeAreas(areas);
+ipcMain.handle('set-areas', (e, areas) => {
+  const list = Array.isArray(areas) ? areas : [];
+  if (!list.length) return { ok: false, error: '至少保留一个厂区' };
+  const seen = new Set();
+  for (let i = 0; i < list.length; i++) {
+    const prefix = String((list[i] && list[i].prefix) || '').trim();
+    if (!prefix) return { ok: false, error: `厂区 ${i + 1}：编码不能为空` };
+    if (seen.has(prefix)) return { ok: false, error: `厂区编码「${prefix}」重复` };
+    seen.add(prefix);
+  }
+  config.areas = normalizeAreas(list);
   saveConfig();
   sendToWindow('config', config);
+  return { ok: true };
 });
 
 // 历史查询（点位详情 + 历史回放）
-ipcMain.handle('query-history', (e, { deviceId, startTs, endTs, limit }) => {
-  return db.queryRaw(deviceId, Number(startTs), Number(endTs), limit || 5000);
+ipcMain.handle('query-history', (e, opts) => {
+  const o = opts || {};
+  const deviceId = normDeviceId(o.deviceId);
+  const range = normRange(o.startTs, o.endTs);
+  if (!deviceId || !range) return [];
+  const limit = Math.min(MAX_QUERY_POINTS, Math.max(1, toInt(o.limit, 5000)));
+  return db.queryRaw(deviceId, range[0], range[1], limit);
 });
 
-// 区间记录总数（不截断），用于提示是否被单次 5000 条上限截断
-ipcMain.handle('query-history-count', (e, { deviceId, startTs, endTs }) => {
-  return db.countRange(deviceId, Number(startTs), Number(endTs));
+// 区间记录总数（不截断），用于提示是否被单次上限截断
+ipcMain.handle('query-history-count', (e, opts) => {
+  const o = opts || {};
+  const deviceId = normDeviceId(o.deviceId);
+  const range = normRange(o.startTs, o.endTs);
+  if (!deviceId || !range) return 0;
+  return db.countRange(deviceId, range[0], range[1]);
 });
 
-ipcMain.handle('query-aggregated', (e, { deviceId, startTs, endTs, granularity }) => {
-  return db.queryAggregated(deviceId, Number(startTs), Number(endTs), granularity || 'minute');
+ipcMain.handle('query-aggregated', (e, opts) => {
+  const o = opts || {};
+  const deviceId = normDeviceId(o.deviceId);
+  const range = normRange(o.startTs, o.endTs);
+  if (!deviceId || !range) return [];
+  const granularity = ['minute', 'hour', 'day'].includes(o.granularity) ? o.granularity : 'minute';
+  return db.queryAggregated(deviceId, range[0], range[1], granularity);
 });
 
-ipcMain.handle('query-stats', (e, { deviceId, rangeDays }) => {
-  return db.queryStats(deviceId, rangeDays || 1);
+ipcMain.handle('query-stats', (e, opts) => {
+  const o = opts || {};
+  const deviceId = normDeviceId(o.deviceId);
+  if (!deviceId) return null;
+  const rangeDays = Math.min(365, Math.max(1, toInt(o.rangeDays, 1)));
+  return db.queryStats(deviceId, rangeDays);
 });
 
 // 悬浮球控制

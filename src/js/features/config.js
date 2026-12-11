@@ -447,7 +447,7 @@ export function openAreaModal(){
 
 function closeAreaModal(){ $('areaModal').classList.remove('show'); }
 
-function saveAreas(){
+async function saveAreas(){
   const rows = Array.from($('areaList').querySelectorAll('.area-row'));
   const areas = [], seen = new Set();
   for(const row of rows){
@@ -471,7 +471,8 @@ function saveAreas(){
   }
   if(!areas.length){ $('areaHint').textContent = '至少保留一个厂区'; return; }
   // 仅更新厂区映射，不重启采集
-  api.setAreas(areas);
+  const res = await api.setAreas(areas);
+  if(res && res.ok === false){ $('areaHint').textContent = res.error || '厂区保存失败'; return; }
   if(state.cfgCurrent) state.cfgCurrent.areas = areas;
   if(window.currentConfig) window.currentConfig.areas = areas;
   // 配置弹窗若已打开，就地刷新点位行的厂区下拉，保留未保存输入
@@ -636,7 +637,13 @@ export function initConfigModal(){
       links.push(link);
     });
     state.cfgCurrent.links = links;
-    await api.setConfig(state.cfgCurrent);
+    const saved = await api.setConfig(state.cfgCurrent);
+    if(saved && saved.ok === false){
+      showToast(saved.error || '配置保存失败');
+      // 主进程兜底拒绝时，同步把冲突的通道 ID 输入框标红
+      markDuplicateDeviceIds();
+      return;
+    }
     window.currentConfig = state.cfgCurrent;
     closeConfig();
   };
