@@ -1,0 +1,20 @@
+/* ========== 右列：对比图（6 份）+ 厂区异常排行（4 份） ========== */
+.right-col>.panel:nth-child(1){flex:6 1 0}
+.right-col>.panel:nth-child(2){flex:4 1 0}
+
+.rank-body{padding:clamp(4px,.4vw,8px) !important;overflow:hidden;display:flex;min-height:0}
+.rank{
+  flex:1;min-height:0;display:flex;flex-direction:column;gap:6px;
+  overflow-y:auto;overflow-x:hidden;padding-right:3px;overscroll-behavior:contain;
+  scrollbar-width:thin;scrollbar-color:rgba(56,189,248,.4) transparent
+}
+.rank::-webkit-scrollbar{width:6px}
+.rank::-webkit-scrollbar-thumb{background:rgba(56,189,248,.4);border-radius:3px}
+.rank::-webkit-scrollbar-thumb:hover{background:rgba(56,189,248,.65)}
+.rank::-webkit-scrollbar-track{background:transparent}
+.rrow{display:grid;grid-template-columns:62px minmax(0,1fr) 42px;gap:6px;align-items:center;font-size:10.5px}
+.rrow>span{color:#cfeeff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rbar{height:9px;border-radius:3px;background:rgba(255,255,255,.09);overflow:hidden}
+.rbar i{display:block;height:100%;border-radius:3px;transition:width .4s ease}
+.rrow em{font-style:normal;text-align:right;color:#7fa8d4;font-variant-numeric:tabular-nums}
+.rank-empty{color:#5f7691;font-size:11px;text-align:center;padding:24px 0}

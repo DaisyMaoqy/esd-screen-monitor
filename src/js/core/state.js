@@ -26,6 +26,7 @@ export const state = {
   // ---- 厂区卡片墙 / 厂区详情弹窗 ----
   wallMode: 'area',       // area | link
   areaDetail: null,       // { mode, key } 当前打开的厂区/链路详情
+  rankCounts: {},         // 近 1 小时各厂区累计异常次数（主进程事件表统计）
 
   // ---- 图表实例与尺寸 ----
   rtChart: null,

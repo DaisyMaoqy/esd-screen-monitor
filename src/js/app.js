@@ -15,7 +15,7 @@ import { initAreaDetail, renderAreaDetail } from './features/area-detail.js';
 import { drawRealtimeChart, initDetailModal, openDetail, updateRealtimeDetail } from './features/detail.js';
 import { initHistoryControls, showHistoryFrame } from './features/history.js';
 import { initStorageModal } from './features/storage.js';
-import { drawFactoryBar, fitStatCards } from './features/factory-bar.js';
+import { drawFactoryBar, fitStatCards, renderAreaRank } from './features/factory-bar.js';
 import { initConfigModal, openConfig } from './features/config.js';
 
 
@@ -117,12 +117,14 @@ api.onData(d => {
   });
   
   state.lastLinks = d.links || [];
+  state.rankCounts = stats.rank || {};
   renderLinkStatus(state.lastLinks);
   renderDataTable();
   renderOfflineTable();
   renderAreaWall();
   if(state.areaDetail) renderAreaDetail();
   drawFactoryBar();
+  renderAreaRank();
   updateTicker();
 
   // 如果详情弹窗打开，实时更新

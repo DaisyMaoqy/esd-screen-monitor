@@ -17,6 +17,7 @@ const net = require('net');
 const { ModbusTcpLink, MockLink } = require('./src/modbus-link');
 const { gradeByVoltage, normalizeLevels, THRESHOLDS, LEVEL_NAMES, LEVEL_COLORS } = require('./src/esd-rules');
 const db = require('./src/database');
+const eventLog = require('./src/event-log');
 
 // 简单崩溃日志（写到项目 logs/）
 const LOG_PATH = path.join(__dirname, 'logs', 'crash.log');
@@ -385,8 +386,16 @@ function rotateConfigBackup() {
   }
 }
 
-function levelsFor(deviceId) {
-  for (const l of config.links) {
+// 点位 → 厂区名（与渲染层同口径：按配置顺序取第一个命中的前缀，未命中归「其他」）
+function areaNameOf(label) {
+  const lbl = String(label || '');
+  for (const a of (config.areas || [])) {
+    if (lbl.startsWith(a.prefix)) return a.name || a.prefix;
+  }
+  return '其他';
+}
+
+function levelsFor(deviceId) {  for (const l of config.links) {
     for (const s of l.slaves) {
       if (s.deviceId === deviceId && s.levels) return s.levels;
     }
@@ -527,10 +536,21 @@ function flushRender() {
       worstLevel: worst,
       worstLabel: worstDev ? worstDev.label : '',
       worstValue: worstDev ? worstDev.value : null,
-      pendingAlarm: alarm.filter(d => d.grade >= 3).length
+      pendingAlarm: alarm.filter(d => d.grade >= 3).length,
+      // 近 1 小时各厂区累计异常次数（右列排行），来自事件表
+      rank: eventLog.countByArea(Date.now() - 3600 * 1000, Date.now())
     },
     ts: Date.now()
   };
+
+  // 异常事件：按状态跃迁写入事件表（报警记录与厂区排行的数据来源）
+  const nowTs = Date.now();
+  snapshot.forEach(d => {
+    const level = d.online ? (d.grade || 0) : (d.waiting ? null : 4);
+    eventLog.observe(d.deviceId,
+      { label: d.label || d.deviceId, area: areaNameOf(d.label), linkId: d.linkId },
+      level, d.value, d.ts || nowTs);
+  });
   
   sendToWindow('screen-data', pushData);
   pushFloat(pushData);
@@ -1001,6 +1021,23 @@ ipcMain.handle('query-stats', (e, opts) => {
   return db.queryStats(deviceId, rangeDays);
 });
 
+// 报警记录（事件表）：厂区 / 链路 / 等级多选 / 时间范围 + 分页
+ipcMain.handle('query-events', (e, opts) => {
+  const o = opts || {};
+  const empty = { total: 0, rows: [], facets: { 1: 0, 2: 0, 3: 0, 4: 0 }, page: 1, pageSize: 10 };
+  const range = normRange(o.startTs, o.endTs);
+  if (!range) return empty;
+  return eventLog.query({
+    startTs: range[0],
+    endTs: range[1],
+    area: String(o.area || '').slice(0, 32),
+    linkId: String(o.linkId || '').slice(0, 32),
+    levels: Array.isArray(o.levels) ? o.levels.slice(0, 8) : [],
+    page: toInt(o.page, 1),
+    pageSize: toInt(o.pageSize, 10)
+  });
+});
+
 // 悬浮球控制
 ipcMain.on('toggle-float', () => {
   if (floatWin && !floatWin.isDestroyed()) {
@@ -1040,6 +1077,12 @@ app.whenReady().then(() => {
     } catch (e) {
       console.error('[DB] 初始化失败:', e.message);
     }
+    // 初始化异常事件表（报警记录 / 厂区排行）
+    try {
+      eventLog.init(dbDir());
+    } catch (e) {
+      console.error('[EVENT] 初始化失败:', e.message);
+    }
     
     createMainWindow();
     createFloatWin();
@@ -1055,5 +1098,6 @@ app.on('before-quit', () => {
   quitting = true;
   stopAll();
   flushBuffer(true);
+  try { eventLog.close(); } catch (e) {}
   db.close();
 });

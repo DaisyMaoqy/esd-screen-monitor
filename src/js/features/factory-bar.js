@@ -1,5 +1,6 @@
 import { state } from '../core/state.js';
 import { $ } from '../core/dom.js';
+import { groupByArea, areaList } from './areas.js';
 
 export function fitStatCards(){
   document.querySelectorAll('.kpi-grid').forEach(grid => {
@@ -28,39 +29,15 @@ export function drawFactoryBar(){
     ctx.fillText('等待采集启动...', W/2, H/2); return;
   }
 
-  // 分组：按「厂区管理」配置的前缀匹配（取第一个命中），未命中归「其他」
-  // 配置未加载时退化为「-」前的前缀，避免首屏空窗
-  const areas = (window.currentConfig && Array.isArray(window.currentConfig.areas))
-    ? window.currentConfig.areas.filter(a => a && a.prefix) : [];
-  const groups = new Map();
-  state.currentDevices.forEach(d => {
-    const lbl = d.label || d.deviceId || '?';
-    let key = '';
-    if(areas.length){
-      for(const a of areas){ if(lbl.startsWith(a.prefix)){ key = a.name || a.prefix; break; } }
-      if(!key) key = '其他';
-    } else {
-      const i = lbl.indexOf('-');
-      key = i > 0 ? lbl.slice(0, i) : '其他';
-    }
-    if(!groups.has(key)) groups.set(key, []);
-    groups.get(key).push(d);
-  });
-  const names = [...groups.keys()];
-  // 按厂区管理的配置顺序排列，未配置的（含「其他」）排在后面
-  if(areas.length){
-    const order = areas.map(a => a.name || a.prefix);
-    names.sort((x, y) => {
-      const ix = order.indexOf(x), iy = order.indexOf(y);
-      return (ix < 0 ? 1e6 : ix) - (iy < 0 ? 1e6 : iy);
-    });
-  }
+  // 分组：与中列卡片墙同一口径（厂区管理配置的前缀匹配，取第一个命中），未命中归「其他」
+  const groups = groupByArea(state.currentDevices);
+  const names = groups.map(g => g.name);
 
   // 每厂区聚合：a=当前最高电压(所有点位当前电压绝对值的最大值) b=近2分钟峰值(所有点位近2分钟电压绝对值的最大值)
   // 多点位厂区用“台数 + 当前报警点位数”表达规模与严重程度，避免单根柱子被误解为厂区整体电压
   const a = [], b = [], counts = [], alarmCounts = [];
-  names.forEach(name => {
-    const arr = groups.get(name) || [];
+  groups.forEach(g => {
+    const arr = g.devices;
     let cur = 0, peak = 0, alarm = 0;
     arr.forEach(d => {
       cur = Math.max(cur, Math.abs((d.value||0)*1000));
@@ -117,4 +94,49 @@ export function drawFactoryBar(){
     ctx.fillStyle = alarmCounts[i] > 0 ? '#fb7185' : '#5f7691'; ctx.font = (fs-2) + 'px sans-serif';
     ctx.fillText(`${counts[i]}台 · ${alarmCounts[i]}报警`, x, H-10);
   }
+}
+
+// 厂区异常排行：口径为「近 1 小时累计异常次数」（次数由主进程事件表统计，随快照下发）
+function rankColor(count, max){
+  if(count <= 0) return 'transparent';
+  const ratio = count / max;
+  if(ratio >= 0.6) return 'linear-gradient(90deg,#fda4af,#fb7185)';
+  if(ratio >= 0.25) return 'linear-gradient(90deg,#fdba74,#fb923c)';
+  return 'linear-gradient(90deg,#fde68a,#fbbf24)';
+}
+
+export function renderAreaRank(){
+  const box = $('areaRank');
+  if(!box) return;
+  const counts = state.rankCounts || {};
+  const rows = groupByArea(state.currentDevices).map(g => ({ name: g.name, count: counts[g.name] || 0 }));
+  // 已配置但当前没有点位的厂区也要占一行（0 次），与原型一致
+  areaList().forEach(a => {
+    const name = a.name || a.prefix;
+    if(!rows.some(r => r.name === name)) rows.push({ name, count: counts[name] || 0 });
+  });
+  if(counts['其他'] && !rows.some(r => r.name === '其他')) rows.push({ name: '其他', count: counts['其他'] });
+  rows.sort((x, y) => y.count - x.count || x.name.localeCompare(y.name, 'zh-CN'));
+
+  box.textContent = '';
+  if(!rows.length){
+    const empty = document.createElement('div');
+    empty.className = 'rank-empty';
+    empty.textContent = '暂无厂区数据';
+    box.appendChild(empty);
+    return;
+  }
+  const max = Math.max(1, ...rows.map(r => r.count));
+  rows.forEach(r => {
+    const row = document.createElement('div'); row.className = 'rrow';
+    const name = document.createElement('span'); name.textContent = r.name;
+    const bar = document.createElement('div'); bar.className = 'rbar';
+    const fill = document.createElement('i');
+    fill.style.width = (r.count / max * 100).toFixed(1) + '%';
+    fill.style.background = rankColor(r.count, max);
+    bar.appendChild(fill);
+    const num = document.createElement('em'); num.textContent = r.count;
+    row.append(name, bar, num);
+    box.appendChild(row);
+  });
 }

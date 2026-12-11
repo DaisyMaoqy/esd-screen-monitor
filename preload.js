@@ -20,6 +20,7 @@ contextBridge.exposeInMainWorld('screenApi', {
   queryHistoryCount: (opts) => ipcRenderer.invoke('query-history-count', opts),
   queryAggregated: (opts) => ipcRenderer.invoke('query-aggregated', opts),
   queryStats: (opts) => ipcRenderer.invoke('query-stats', opts),
+  queryEvents: (opts) => ipcRenderer.invoke('query-events', opts),
   listDevices: () => ipcRenderer.invoke('list-devices'),
   getStorageInfo: () => ipcRenderer.invoke('get-storage-info'),
   clearDb: () => ipcRenderer.invoke('clear-db'),
