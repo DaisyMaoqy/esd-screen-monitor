@@ -85,6 +85,44 @@ export function warnCfgInput(el, msg){
   showCfgHint(el, msg, false);
 }
 
+// 生成「链路 L5 通道 1（从站 1）」形式的定位描述，与主进程提示口径一致
+function channelLocator(el){
+  const row = el.closest('.cfg-slave');
+  const card = el.closest('.cfg-link');
+  const linkId = (card && card.dataset.id) || '';
+  let idx = 0, slave = '';
+  if(row && card){
+    idx = Array.from(card.querySelectorAll('.cfg-slave')).indexOf(row) + 1;
+    const sEl = row.querySelector('[data-sk="slave"]');
+    if(sEl) slave = String(sEl.value || '').trim();
+  }
+  return `链路 ${linkId} 通道 ${idx}${slave ? `（从站 ${slave}）` : ''}`;
+}
+
+// 标出重复的通道 ID 输入框（全部冲突项一起标红），返回最后一个冲突字段与提示文案
+function markDuplicateDeviceIds(){
+  const map = new Map();
+  document.querySelectorAll('#cfgLinkList [data-sk="deviceId"]').forEach(el => {
+    const v = el.value.trim();
+    if(!v) return;
+    if(!map.has(v)) map.set(v, []);
+    map.get(v).push(el);
+  });
+  let msg = '', first = null;
+  map.forEach((els, v) => {
+    if(els.length < 2) return;
+    const origin = channelLocator(els[0]);
+    const last = els[els.length - 1];
+    const text = `${channelLocator(last)}：通道 ID「${v}」与「${origin}」重复`;
+    els.forEach((el, i) => {
+      el.classList.add('cfg-invalid');
+      el.title = i === 0 ? `通道 ID「${v}」与其他链路重复` : text;
+    });
+    if(!first){ first = last; msg = text; }
+  });
+  return { msg, el: first };
+}
+
 export function validateConfigForm(){
   const fields = Array.from(document.querySelectorAll('#configModal input[data-field]:not(:disabled)'));
   for(const el of fields){
@@ -112,6 +150,14 @@ export function validateConfigForm(){
       return false;
     }
     used.set(key, card.dataset.id);
+  }
+
+  // 通道 ID 全局不可重复（重复会导致点位数据互相覆盖）：把所有冲突的输入框一起标红
+  const dup = markDuplicateDeviceIds();
+  if(dup.el){
+    dup.el.focus();
+    showToast(dup.msg);
+    return false;
   }
 
   const groups = [{name:'全局默认',t1:$('cfgT1'),t2:$('cfgT2'),t3:$('cfgT3')}];
@@ -465,6 +511,13 @@ export function initConfigModal(){
     const el = e.target;
     if(!el.matches || !el.matches('#configModal input[data-field]')) return;
     el.classList.remove('cfg-warn');
+    // 改动任一通道 ID 时，先清掉所有重复红框，保存时重新判定
+    if(el.matches('[data-sk="deviceId"]')){
+      document.querySelectorAll('#cfgLinkList [data-sk="deviceId"]').forEach(x => {
+        x.classList.remove('cfg-invalid');
+        if(x.title && x.title.indexOf('重复') >= 0) x.removeAttribute('title');
+      });
+    }
     let limitMsg = '';
     const maxLen = parseInt(el.getAttribute('maxlength'), 10);
     if(maxLen > 0 && Array.from(el.value).length > maxLen){
