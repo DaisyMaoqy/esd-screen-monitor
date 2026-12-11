@@ -3,6 +3,7 @@ import { $ } from '../core/dom.js';
 import { api } from '../core/api.js';
 import { showToast } from '../core/toast.js';
 import { areaList, areaOf } from './areas.js';
+import { pad2, fmtDateTime, fmtStamp, toCsv, downloadBlob } from '../core/download.js';
 
 // 报警记录：事件表查询（厂区 / 链路 / 等级多选 / 时间范围），分页 + CSV 导出
 const LEVEL_NAME = { 1: '一级', 2: '二级', 3: '三级', 4: '离线' };
@@ -10,9 +11,6 @@ const LEVEL_COLOR = { 1: '#fbc63c', 2: '#fb923c', 3: '#fb7185', 4: '#94a3b8' };
 const LEVEL_BG = { 1: 'rgba(251,198,60,.18)', 2: 'rgba(251,146,60,.2)', 3: 'rgba(251,113,133,.2)', 4: 'rgba(148,163,184,.22)' };
 
 const F = { area: '', linkId: '', levels: [], hours: 1, page: 1, pageSize: 10, total: 0 };
-
-const pad2 = (n) => String(n).padStart(2, '0');
-const dt = (d) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())} ${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}`;
 
 function timeText(ts, spanMs){
   const d = new Date(ts);
@@ -29,22 +27,6 @@ function durationText(ms){
 }
 
 const voltText = (v) => (v == null ? '--' : (v > 0 ? '+' : '') + Math.round(v) + 'V');
-
-function csvCell(v){
-  const s = String(v == null ? '' : v);
-  return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-}
-
-function downloadBlob(blob, filename){
-  const a = document.createElement('a');
-  const url = URL.createObjectURL(blob);
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1500);
-}
 
 // 当前筛选条件下的时间窗
 function range(){
@@ -234,7 +216,7 @@ async function exportCsv(){
     if(!rows.length){ showToast('当前筛选条件下没有记录可导出'); return; }
     const head = ['时间', '厂区', '链路', '点位', '通道', '等级', '触发值(V)', '持续时长', '状态'];
     const body = rows.map(x => [
-      dt(new Date(x.startTs)),
+      fmtDateTime(x.startTs),
       x.area || '其他',
       x.linkId || '--',
       x.label || x.deviceId,
@@ -244,10 +226,8 @@ async function exportCsv(){
       durationText(x.durationMs),
       x.ongoing ? '持续中' : '已消退'
     ]);
-    const csv = [head, ...body].map(cols => cols.map(csvCell).join(',')).join('\r\n');
-    const now = new Date();
-    const stamp = `${now.getFullYear()}${pad2(now.getMonth() + 1)}${pad2(now.getDate())}_${pad2(now.getHours())}${pad2(now.getMinutes())}`;
-    downloadBlob(new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' }), `报警记录_${stamp}.csv`);
+    downloadBlob(new Blob([toCsv(head, body)], { type: 'text/csv;charset=utf-8' }),
+      `报警记录_${fmtStamp(Date.now())}.csv`);
   }catch(e){
     console.error('报警记录导出失败', e);
     showToast('导出失败');

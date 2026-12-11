@@ -19,8 +19,32 @@
       </div>
       <div class="ad-tabs" id="adTabs">
         <span class="on" data-pane="cards">点位卡片</span>
+        <span data-pane="curve">多点位曲线对比</span>
       </div>
       <div class="pgrid" id="adCards"></div>
+
+      <!-- 多点位曲线对比：勾选本厂区点位叠加最近 60 个采样点，可导出图片 / 数据 -->
+      <div class="cmp" id="adCurve">
+        <div class="cmp-chart">
+          <div class="h">
+            <span>实时趋势对比（最近 60 点）</span>
+            <span class="cmp-acts">
+              <span class="cmp-hint">管控线 ±500 / ±1000 / ±1500 V</span>
+              <button class="cmp-btn" id="cmpPng" type="button">⤓ 导出图片</button>
+              <button class="cmp-btn" id="cmpCsv" type="button">⤓ 导出数据</button>
+            </span>
+          </div>
+          <svg id="cmpSvg" viewBox="0 0 700 190" preserveAspectRatio="none"></svg>
+        </div>
+        <div class="cmp-legend">
+          <div class="cl-head" id="clHead">
+            <span>对比点位 <b id="clCount">0</b> / 8</span>
+            <span class="cl-clear" id="clClear">清空</span>
+          </div>
+          <div class="cl-search"><input id="clSearch" placeholder="搜索点位 / 通道…"></div>
+          <div class="cl-list" id="clList"></div>
+        </div>
+      </div>
     </div>
   </div>
 </div>

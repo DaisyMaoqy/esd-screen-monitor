@@ -12,6 +12,7 @@ import { initLinkModal, renderLinkStatus } from './features/links.js';
 import { renderDataTable, renderOfflineTable, initTableAutoScroll } from './features/tables.js';
 import { initAreaWall, renderAreaWall } from './features/area-wall.js';
 import { initAreaDetail, renderAreaDetail } from './features/area-detail.js';
+import { initPointCurve } from './features/point-curve.js';
 import { initAlertModal, openAlerts } from './features/alerts.js';
 import { drawRealtimeChart, initDetailModal, openDetail, updateRealtimeDetail } from './features/detail.js';
 import { initHistoryControls, showHistoryFrame } from './features/history.js';
@@ -192,6 +193,7 @@ initConfigModal();
 initTableAutoScroll();
 initAreaWall();
 initAreaDetail();
+initPointCurve();
 initAlertModal();
 
 // ========== 各厂区静电值对比柱状图 ==========

@@ -2,9 +2,9 @@ import { state } from '../core/state.js';
 import { $ } from '../core/dom.js';
 import { groupByLink, areaOf, areaCode, tally } from './areas.js';
 import { openDetail } from './detail.js';
+import { initPointCurve, resetPointCurve, syncPointCurve } from './point-curve.js';
 
-// 等级 → 卡片配色（等级由整卡底色表达，不再写文字胶囊）
-const GRADE_CLS = ['', 'y', 'or', 'a'];
+// 等级 → 卡片配色（等级由整卡底色表达，不再写文字胶囊）const GRADE_CLS = ['', 'y', 'or', 'a'];
 
 function devicesOf(scope){
   if(scope.mode === 'link') return state.currentDevices.filter(d => (d.linkId || '--') === scope.key);
@@ -88,10 +88,13 @@ export function renderAreaDetail(){
     wrap.appendChild(cards);
     box.appendChild(wrap);
   });
+
+  syncPointCurve();
 }
 
 export function openAreaDetail(scope){
   state.areaDetail = scope;
+  resetPointCurve();
   $('areaDetailModal').classList.add('show');
   renderAreaDetail();
 }
