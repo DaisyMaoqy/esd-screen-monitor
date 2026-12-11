@@ -29,11 +29,27 @@ contextBridge.exposeInMainWorld('screenApi', {
   // 悬浮球
   toggleFloat: () => ipcRenderer.send('toggle-float'),
   
-  // 监听
-  onData: (cb) => ipcRenderer.on('screen-data', (e, d) => cb(d)),
-  onConfig: (cb) => ipcRenderer.on('config', (e, c) => cb(c)),
-  onCollectState: (cb) => ipcRenderer.on('collect-state', (e, s) => cb(s)),
-  onError: (cb) => ipcRenderer.on('app-error', (e, m) => cb(m)),
+  // 监听（返回取消函数，避免重复注册导致回调叠加）
+  onData: (cb) => {
+    const h = (e, d) => cb(d);
+    ipcRenderer.on('screen-data', h);
+    return () => ipcRenderer.removeListener('screen-data', h);
+  },
+  onConfig: (cb) => {
+    const h = (e, c) => cb(c);
+    ipcRenderer.on('config', h);
+    return () => ipcRenderer.removeListener('config', h);
+  },
+  onCollectState: (cb) => {
+    const h = (e, s) => cb(s);
+    ipcRenderer.on('collect-state', h);
+    return () => ipcRenderer.removeListener('collect-state', h);
+  },
+  onError: (cb) => {
+    const h = (e, m) => cb(m);
+    ipcRenderer.on('app-error', h);
+    return () => ipcRenderer.removeListener('app-error', h);
+  },
   
   // 打开外部
   openExternal: (url) => ipcRenderer.send('open-external', url)

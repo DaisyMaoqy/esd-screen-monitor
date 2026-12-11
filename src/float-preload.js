@@ -4,8 +4,16 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('floatApi', {
-  onData: (cb) => ipcRenderer.on('float-data', (e, d) => cb(d)),
-  onConfig: (cb) => ipcRenderer.on('float-config', (e, c) => cb(c)),
+  onData: (cb) => {
+    const h = (e, d) => cb(d);
+    ipcRenderer.on('float-data', h);
+    return () => ipcRenderer.removeListener('float-data', h);
+  },
+  onConfig: (cb) => {
+    const h = (e, c) => cb(c);
+    ipcRenderer.on('float-config', h);
+    return () => ipcRenderer.removeListener('float-config', h);
+  },
   close: () => ipcRenderer.send('float-close'),
   openMain: () => ipcRenderer.send('float-open-main'),
   ignoreMouse: (ignore) => ipcRenderer.send('float-ignore', ignore),

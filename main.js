@@ -567,7 +567,7 @@ function createMainWindow() {
     backgroundColor: '#020713',
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
-      contextIsolation: true, nodeIntegration: false, sandbox: false
+      contextIsolation: true, nodeIntegration: false, sandbox: true
     }
   });
   
@@ -622,7 +622,7 @@ function createFloatWin() {
     resizable: false, skipTaskbar: true, hasShadow: false,
     webPreferences: {
       preload: path.join(__dirname, 'src', 'float-preload.js'),
-      contextIsolation: true, nodeIntegration: false, sandbox: false
+      contextIsolation: true, nodeIntegration: false, sandbox: true
     }
   });
   
@@ -908,7 +908,14 @@ ipcMain.on('toggle-float', () => {
 });
 
 ipcMain.on('open-external', (e, url) => {
-  require('electron').shell.openExternal(url);
+  // 只允许 http / https，避免被注入 file:// 或自定义协议
+  let target = null;
+  try { target = new URL(String(url || '')); } catch (err) { target = null; }
+  if (!target || (target.protocol !== 'http:' && target.protocol !== 'https:')) {
+    console.warn('[WARN] 拒绝打开非 http(s) 链接:', url);
+    return;
+  }
+  require('electron').shell.openExternal(target.toString());
 });
 
 // ---------- 生命周期 ----------
