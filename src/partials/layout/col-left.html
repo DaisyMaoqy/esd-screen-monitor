@@ -1,0 +1,51 @@
+<!-- ========== 左列：实时概况 + 静电报警统计（app.js 更新数值，factory-bar.js#fitStatCards 做自适应） ========== -->
+<aside class="col">
+  <section class="panel has-footer" style="flex:1">
+    <div class="panel-head"><span class="panel-title">实时概况</span></div>
+    <div class="panel-body"><div class="kpi-grid">
+      <div class="kpi-card c-blue">
+        <div class="kpi-icon"><svg viewBox="0 0 24 24"><path d="M7 18h10a4 4 0 0 0 .4-8A6 6 0 0 0 6 10a4 4 0 0 0 1 8z"/></svg></div>
+        <div class="kpi-num" id="kOnline">0</div><div class="kpi-lbl">在线传感器</div>
+      </div>
+      <div class="kpi-card c-gray">
+        <div class="kpi-icon"><svg viewBox="0 0 24 24"><path d="M9 3v6M15 3v6M6 9h12v4a6 6 0 0 1-12 0V9z"/><path d="M12 19v3"/></svg></div>
+        <div class="kpi-num" id="kOffline">0</div><div class="kpi-lbl">离线</div>
+      </div>
+      <div class="kpi-card c-green">
+        <div class="kpi-icon"><svg viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/><circle cx="12" cy="12" r="9"/></svg></div>
+        <div class="kpi-num" id="kNodes">0</div><div class="kpi-lbl">接入点位</div>
+      </div>
+      <div class="kpi-card c-blue">
+        <div class="kpi-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/><circle cx="12" cy="12" r="3.2"/></svg></div>
+        <div class="kpi-num" id="kOnlineRate">--</div><div class="kpi-lbl">在线率</div>
+      </div>
+    </div>
+    <div class="gls-footer">
+      <div class="gls-line gls-online"><span class="gls-lbl">在线率</span><div class="gls-bar"><span id="glsBarOnline"></span></div><span id="glsOnlineText">--</span></div>
+      <div class="gls-line"><span class="gls-lbl">在线点位正常率</span><div class="gls-bar"><span id="glsBar"></span></div><span id="glsRateText">--</span></div>
+    </div>
+    </div>
+  </section>
+
+  <section class="panel" style="flex:1">
+    <div class="panel-head"><span class="panel-title">静电报警统计</span></div>
+    <div class="panel-body"><div class="kpi-grid">
+      <div class="kpi-card c-yellow">
+        <div class="kpi-icon"><svg viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M13.7 20a2 2 0 0 1-3.4 0"/></svg></div>
+        <div class="kpi-num" id="kLv1">0</div><div class="kpi-lbl">一级报警</div>
+      </div>
+      <div class="kpi-card c-orange">
+        <div class="kpi-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v6"/><path d="M12 17h.01"/></svg></div>
+        <div class="kpi-num" id="kLv2">0</div><div class="kpi-lbl">二级报警</div>
+      </div>
+      <div class="kpi-card c-red">
+        <div class="kpi-icon"><svg viewBox="0 0 24 24"><path d="M12 4 2.8 20h18.4L12 4z"/><path d="M12 10v4"/><path d="M12 17h.01"/></svg></div>
+        <div class="kpi-num" id="kLv3">0</div><div class="kpi-lbl">三级报警</div>
+      </div>
+      <div class="kpi-card c-yellow">
+        <div class="kpi-icon"><svg viewBox="0 0 24 24"><path d="M12 3v18M5 8l7-5 7 5M5 16l7 5 7-5"/></svg></div>
+        <div class="kpi-num" id="kPeak">--</div><div class="kpi-lbl">峰值(V)</div>
+      </div>
+    </div></div>
+  </section>
+</aside>

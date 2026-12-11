@@ -38,7 +38,8 @@ function watchHtml() {
   let timer = null;
   fs.watch(path.join(root, 'src'), { recursive: true }, (_evt, file) => {
     if (!file) return;
-    const isHtmlSource = file === 'screen.html' || file.startsWith('partials') || file.startsWith('float');
+    // src 下任意 .html（骨架 / partials/layout / partials/modals）改动都要重新拼装
+    const isHtmlSource = file.endsWith('.html') || file.startsWith('float');
     if (!isHtmlSource) return;
     clearTimeout(timer);
     timer = setTimeout(() => {

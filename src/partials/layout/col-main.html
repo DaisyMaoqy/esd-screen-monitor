@@ -1,0 +1,18 @@
+<!-- ========== 中列：厂区 / 链路概览卡片墙（area-wall.js 渲染，点击卡片打开厂区详情） ========== -->
+<section class="col">
+  <section class="panel" style="flex:1">
+    <div class="panel-head">
+      <span class="panel-title">各厂区正常 / 异常概览<span class="panel-hint">点击卡片查看厂区点位</span></span>
+      <div class="wall-tabs" id="wallTabs">
+        <span class="on" data-wall="area">按厂区</span>
+        <span data-wall="link">按链路</span>
+      </div>
+      <small class="wall-sum" id="wallSummary">正常 0 · 异常 0 · 离线 0</small>
+    </div>
+    <div class="panel-body wall-body">
+      <div class="grid-area" id="areaWall">
+        <div class="area-track" id="areaTrack"></div>
+      </div>
+    </div>
+  </section>
+</section>

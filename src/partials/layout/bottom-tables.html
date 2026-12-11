@@ -1,0 +1,36 @@
+<!-- ========== 底部表格：实时点位静电数据 + 实时离线点位（tables.js） ========== -->
+<footer class="bottom-row">
+  <section class="panel" style="flex:2">
+    <div class="panel-head"><span class="panel-title">实时点位静电数据 <span style="color:#7fa8d4;font-size:11px;font-weight:400">· 点击行查看详情</span></span></div>
+    <div class="panel-body table-scroll" style="padding:0">
+      <table class="grid">
+        <thead><tr>
+          <th style="width:16%">点位名称</th>
+          <th style="width:12%">通道ID</th>
+          <th style="width:14%">静电值(V)</th>
+          <th style="width:10%">状态</th>
+          <th style="width:10%">温度</th>
+          <th style="width:10%">湿度</th>
+          <th style="width:12%">时间</th>
+        </tr></thead>
+        <tbody id="dataTable"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="panel" style="flex:1">
+    <div class="panel-head"><span class="panel-title">实时离线点位 <span style="color:#ff6273;font-weight:600;margin-left:6px" id="offlineCount">0</span></span></div>
+    <div class="panel-body table-scroll" style="padding:0">
+      <table class="grid">
+        <thead><tr>
+          <th style="width:20%">点位名称</th>
+          <th style="width:14%">通道ID</th>
+          <th style="width:18%">状态</th>
+          <th style="width:16%">最后更新</th>
+          <th style="width:14%">链路</th>
+        </tr></thead>
+        <tbody id="offlineTable"></tbody>
+      </table>
+    </div>
+  </section>
+</footer>
