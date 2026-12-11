@@ -12,6 +12,7 @@ import { initLinkModal, renderLinkStatus } from './features/links.js';
 import { renderDataTable, renderOfflineTable, initTableAutoScroll } from './features/tables.js';
 import { initAreaWall, renderAreaWall } from './features/area-wall.js';
 import { initAreaDetail, renderAreaDetail } from './features/area-detail.js';
+import { initAlertModal, openAlerts } from './features/alerts.js';
 import { drawRealtimeChart, initDetailModal, openDetail, updateRealtimeDetail } from './features/detail.js';
 import { initHistoryControls, showHistoryFrame } from './features/history.js';
 import { initStorageModal } from './features/storage.js';
@@ -30,6 +31,7 @@ $('startBtn').onclick = () => {
 };
 $('floatBtn').onclick = () => api.toggleFloat();
 $('configBtn').onclick = () => openConfig();
+$('alertBtn').onclick = () => openAlerts();
 
 // ---------- 主数据 ----------
 
@@ -190,6 +192,7 @@ initConfigModal();
 initTableAutoScroll();
 initAreaWall();
 initAreaDetail();
+initAlertModal();
 
 // ========== 各厂区静电值对比柱状图 ==========
 // 按 label 前缀分组：BY- / CELL- / ARRAY- / CF- / PV- / DET- / TEST- / RSC- / 默认Lx

@@ -124,7 +124,7 @@ function query(opts) {
   const linkId = String(o.linkId || '');
   const levels = Array.isArray(o.levels) ? o.levels.map(n => Number(n)).filter(n => n >= 1 && n <= 4) : [];
   const page = Math.max(1, Number(o.page) || 1);
-  const pageSize = Math.min(200, Math.max(5, Number(o.pageSize) || 10));
+  const pageSize = Math.min(2000, Math.max(5, Number(o.pageSize) || 10));
 
   const base = events.filter(e => e.startTs >= startTs && e.startTs <= endTs &&
     (!area || e.area === area) && (!linkId || e.linkId === linkId));

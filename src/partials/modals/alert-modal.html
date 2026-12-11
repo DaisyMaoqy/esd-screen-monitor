@@ -1,0 +1,55 @@
+<!-- ========== 报警记录弹窗（顶栏独立入口，默认近 1 小时） ========== -->
+<div class="modal-mask" id="alertModal">
+  <div class="modal alert-modal">
+    <div class="modal-head">
+      <div>
+        <div class="modal-title">报警记录</div>
+        <div class="modal-sub" id="alSub">按时间倒序 · 数据来自异常事件表</div>
+      </div>
+      <button class="modal-close" id="alClose">✕</button>
+    </div>
+    <div class="modal-body al-body">
+      <div class="filters">
+        <span class="fl">厂区</span>
+        <select id="alArea"><option value="">全部厂区</option></select>
+        <span class="fl">链路</span>
+        <select id="alLink"><option value="">全部链路</option></select>
+        <span class="fl">等级</span>
+        <div class="chips" id="alChips">
+          <span class="on" data-lvl="all">全部</span>
+          <span data-lvl="1">一级<i>0</i></span>
+          <span data-lvl="2">二级<i>0</i></span>
+          <span data-lvl="3">三级<i>0</i></span>
+          <span data-lvl="4">离线<i>0</i></span>
+        </div>
+        <span class="fl">时间</span>
+        <select id="alTime">
+          <option value="1">近 1 小时</option>
+          <option value="24">近 24 小时</option>
+          <option value="168">近 7 天</option>
+        </select>
+        <span class="sp" id="alTotal">共 0 条 · 按时间倒序</span>
+        <button class="exp" id="alExport" type="button">⤓ 导出 CSV</button>
+      </div>
+      <div class="logwrap">
+        <div class="logtable">
+          <table class="grid al-table">
+            <thead><tr>
+              <th style="width:13%">时间</th>
+              <th style="width:11%">厂区</th>
+              <th style="width:9%">链路</th>
+              <th style="width:15%">点位</th>
+              <th style="width:11%">通道</th>
+              <th style="width:8%">等级</th>
+              <th style="width:11%">触发值</th>
+              <th style="width:12%">持续</th>
+              <th style="width:10%">状态</th>
+            </tr></thead>
+            <tbody id="alRows"></tbody>
+          </table>
+        </div>
+        <div class="pager" id="alPager"></div>
+      </div>
+    </div>
+  </div>
+</div>
